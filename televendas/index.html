@@ -153,7 +153,7 @@ const dk = (d) => +iso(d).replace(/-/g, "");
 const curto = (d) => d.slice(0, 5);
 
 let DADOS = [], GERADO = "", REGRAS = "";
-const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), open: null, sort: {atendentes: ["qualificados", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativoet: ["enviados", -1]}};
+const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), open: null, sort: {atendentes: ["qualificados", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativoet: ["enviados", -1], ativoneg: ["dk", -1]}};
 
 function lerHash() {
   const t = (location.hash || "#geral").slice(1);
@@ -351,6 +351,14 @@ function grupoAtivo(rs, chave) {
 }
 const COLS_ATIVO = [["enviados", "Conversas iniciadas", N], ["responderam", "Responderam", N], ["taxa", "Taxa de resposta", PC], ["qualificados", "Qualificados", N], ["abertas", "Negociações abertas", N], ["ganhas", "Ganhas", N], ["perdidas", "Perdidas", N], ["taxag", "Ganhas / iniciadas", PC]];
 
+const QL = {qualificado: "Qualificado", nao_qualificado: "Não qualificado", revisar: "Revisar", excluido: "Excluído", sem_texto_cliente: "Sem texto"};
+function listaNegociacoes(at) {
+  const lin = at.filter((r) => r.r).map((r) => ({dia: r.d, dk: dk(r.d), campanha: r.c || "(sem campanha no CRM)", etapa: r.et || "—", status: r.st || "sem negociação", qual: QL[r.q] || r.q || "", at: r.a || "", n: r.n}));
+  return `<section class="box"><div class="bh"><h2>Quem respondeu, com a negociação</h2><span class="sm mut">${N(lin.length)} contatos · o link abre a negociação no RD Station CRM (precisa estar logado)</span></div>` +
+    tabela("ativoneg", lin, [["dk", "Dia", (v) => String(v).slice(6, 8) + "/" + String(v).slice(4, 6)], ["campanha", "Campanha no CRM"], ["etapa", "Etapa"], ["status", "Status"], ["qual", "Qualificação"], ["at", "Atendente"],
+      ["n", "Negociação", (v) => v ? `<a href="https://crm.rdstation.com/app/deals/${encodeURIComponent(v)}" target="_blank" rel="noopener">abrir ↗</a>` : "—"]]) + `</section>`;
+}
+
 function funilAtivo(at) {
   const resp = at.filter((r) => r.r);
   const f = [["Conversas iniciadas", at.length], ["Responderam", resp.length],
@@ -377,6 +385,7 @@ function ativo(rs) {
     `<section class="box"><div class="bh"><h2>Campanhas com maior taxa de resposta</h2><span class="sm mut">campanhas com 5 ou mais conversas</span></div><div class="rows">` +
     (top.length ? top.map((x) => `<div class="row"><span>${esc(x.nome)}</span><div class="track"><span style="width:${((x.taxa || 0) * 100).toFixed(1)}%;background:var(--green)"></span></div><span class="n">${PC(x.taxa)} de ${N(x.enviados)}</span></div>`).join("") : `<p class="mut sm">Nenhuma campanha com volume suficiente.</p>`) + `</div></section>` +
     `<section class="box"><div class="bh"><h2>Todas as campanhas</h2><button class="btn pr" data-csv="ativo">Baixar CSV</button></div>` + tabela("ativo", camp, [["nome", temCrm ? "Campanha no CRM" : "Campanha (tag)"], ...COLS_ATIVO]) + `</section>` +
+    listaNegociacoes(at) +
     `<section class="box"><div class="bh"><h2>Por atendente</h2></div>` + tabela("ativoat", grupoAtivo(at, (r) => r.a || "(sem atendente)"), [["nome", "Atendente"], ...COLS_ATIVO]) + `</section>` +
     `<section class="box"><div class="bh"><h2>Por dia</h2></div><div class="rows">` + dias.map((x) => `<div class="row"><span>${curto(x.nome)}</span><div class="track" style="width:${(x.enviados / maxd * 100).toFixed(1)}%"><span style="width:${((x.taxa || 0) * 100).toFixed(1)}%;background:var(--green)"></span></div><span class="n">${N(x.responderam)} de ${N(x.enviados)}</span></div>`).join("") + `</div></section>`;
 }
