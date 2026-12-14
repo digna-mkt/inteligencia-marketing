@@ -354,17 +354,19 @@ const COLS_ATIVO = [["enviados", "Conversas iniciadas", N], ["responderam", "Res
 function ativo(rs) {
   const at = rs.filter((r) => r.ini === "time");
   const resp = at.filter((r) => r.r).length, qual = at.filter((r) => r.q === "qualificado").length;
-  const camp = grupoAtivo(at, (r) => r.t.length ? r.t : [SEM_TAG]);
+  const temCrm = rs.some((r) => r.c);
+  const chaveCamp = (r) => temCrm ? (r.c || "(sem campanha no CRM)") : (r.t.length ? r.t : [SEM_TAG]);
+  const camp = grupoAtivo(at, chaveCamp);
   const top = camp.filter((x) => x.enviados >= 5).sort((a, b) => b.taxa - a.taxa).slice(0, 12);
   const c = (l, v, s) => `<div class="card"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
   const dias = grupoAtivo(at, (r) => r.d).sort((a, b) => dk(a.nome) - dk(b.nome));
   const maxd = Math.max(1, ...dias.map((x) => x.enviados));
-  return `<div class="head"><h1>Conversas iniciadas pelo time</h1><p class="mut">Contatos em que o atendente abriu a conversa no dia (inclui os iniciados pelo CRM, com o aviso "Atendimento iniciado"). Respondeu é quem escreveu qualquer coisa de volta no mesmo dia. A campanha vem da tag do contato no RD Conversas.</p></div>` +
+  return `<div class="head"><h1>Conversas iniciadas pelo time</h1><p class="mut">Contatos em que o atendente abriu a conversa no dia (inclui os iniciados pelo CRM, com o aviso "Atendimento iniciado"). Respondeu é quem escreveu qualquer coisa de volta no mesmo dia. ${temCrm ? "A campanha é a da negociação mais recente do contato no RD Station CRM, cruzada pelo telefone." : "A campanha vem da tag do contato no RD Conversas (o cruzamento com o RD Station CRM ainda não está ativo)."}</p></div>` +
     `<div class="cards">` + c("Conversas iniciadas", N(at.length), "pelo time no período") + c("Responderam", N(resp), "escreveram de volta") +
     c("Taxa de resposta", PC(ratio(resp, at.length)), "das conversas iniciadas") + c("Qualificados", N(qual), PC(ratio(qual, at.length)) + " das iniciadas") + `</div>` +
     `<section class="box"><div class="bh"><h2>Campanhas com maior taxa de resposta</h2><span class="sm mut">tags com 5 ou mais conversas</span></div><div class="rows">` +
     (top.length ? top.map((x) => `<div class="row"><span>${esc(x.nome)}</span><div class="track"><span style="width:${((x.taxa || 0) * 100).toFixed(1)}%;background:var(--green)"></span></div><span class="n">${PC(x.taxa)} de ${N(x.enviados)}</span></div>`).join("") : `<p class="mut sm">Nenhuma campanha com volume suficiente.</p>`) + `</div></section>` +
-    `<section class="box"><div class="bh"><h2>Todas as campanhas</h2><button class="btn pr" data-csv="ativo">Baixar CSV</button></div>` + tabela("ativo", camp, [["nome", "Campanha (tag)"], ...COLS_ATIVO]) + `</section>` +
+    `<section class="box"><div class="bh"><h2>Todas as campanhas</h2><button class="btn pr" data-csv="ativo">Baixar CSV</button></div>` + tabela("ativo", camp, [["nome", temCrm ? "Campanha no CRM" : "Campanha (tag)"], ...COLS_ATIVO]) + `</section>` +
     `<section class="box"><div class="bh"><h2>Por atendente</h2></div>` + tabela("ativoat", grupoAtivo(at, (r) => r.a || "(sem atendente)"), [["nome", "Atendente"], ...COLS_ATIVO]) + `</section>` +
     `<section class="box"><div class="bh"><h2>Por dia</h2></div><div class="rows">` + dias.map((x) => `<div class="row"><span>${curto(x.nome)}</span><div class="track" style="width:${(x.enviados / maxd * 100).toFixed(1)}%"><span style="width:${((x.taxa || 0) * 100).toFixed(1)}%;background:var(--green)"></span></div><span class="n">${N(x.responderam)} de ${N(x.enviados)}</span></div>`).join("") + `</div></section>`;
 }
@@ -401,7 +403,8 @@ const curtoIso = (s) => s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 
 function csv(id) {
   const rs = filtrar();
   if (id === "ativo") {
-    const g = grupoAtivo(rs.filter((r) => r.ini === "time"), (r) => r.t.length ? r.t : [SEM_TAG]);
+    const temCrm = rs.some((r) => r.c);
+    const g = grupoAtivo(rs.filter((r) => r.ini === "time"), (r) => temCrm ? (r.c || "(sem campanha no CRM)") : (r.t.length ? r.t : [SEM_TAG]));
     const cols = [["nome", "campanha"], ...COLS_ATIVO];
     const lin = [cols.map((c) => c[1]).join(";")].concat(g.map((r) => cols.map(([k]) => { const v = r[k]; return typeof v === "number" && !Number.isInteger(v) ? nf1.format(v * 100) + "%" : `"${String(v ?? "").replace(/"/g, '""')}"`; }).join(";")));
     const a = document.createElement("a");
