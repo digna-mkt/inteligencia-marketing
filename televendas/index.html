@@ -413,6 +413,27 @@ function blocoFunil(fn, doFunil) {
     tabela("ativofunil", etapas.map((x) => ({...x, nome: semOrdem(x.nome), ord: x.nome})), [["nome", "Etapa"], ...COLS_ATIVO]) + `</section>`;
 }
 
+function linhaResposta(at) {
+  const dias = grupoAtivo(at, (r) => r.d).sort((a, b) => dk(a.nome) - dk(b.nome));
+  if (dias.length < 2) return "";
+  const W = 1000, H = 260, L = 44, R = 16, T = 16, B = 34, w = W - L - R, h = H - T - B;
+  const maxT = Math.max(0.05, ...dias.map((x) => x.taxa || 0));
+  const topo = Math.ceil(maxT * 20) / 20;
+  const x = (i) => L + (dias.length === 1 ? w / 2 : i * w / (dias.length - 1)), y = (v) => T + h - (v / topo) * h;
+  const media = ratio(dias.reduce((a, d) => a + d.responderam, 0), dias.reduce((a, d) => a + d.enviados, 0));
+  const passoG = topo > 0.4 ? 0.1 : 0.05, grades = Array.from({length: Math.round(topo / passoG) + 1}, (_, i) => i * passoG);
+  const passo = Math.max(1, Math.ceil(dias.length / 12));
+  const pts = dias.map((d, i) => `${x(i).toFixed(1)},${y(d.taxa || 0).toFixed(1)}`).join(" ");
+  return `<section class="box"><div class="bh"><h2>Taxa de resposta por dia</h2><span class="sm mut">responderam ÷ conversas iniciadas · linha tracejada: média do período (${PC(media)})</span></div>` +
+    `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Taxa de resposta por dia" style="display:block;overflow:visible">` +
+    grades.map((g) => `<line x1="${L}" x2="${W - R}" y1="${y(g)}" y2="${y(g)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(g) + 4}" text-anchor="end" font-size="12" fill="var(--mut)">${nf.format(Math.round(g * 100))}%</text>`).join("") +
+    `<line x1="${L}" x2="${W - R}" y1="${y(media || 0)}" y2="${y(media || 0)}" stroke="var(--mut)" stroke-dasharray="5 5"/>` +
+    `<polyline points="${pts}" fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-linejoin="round"/>` +
+    dias.map((d, i) => `<g><circle cx="${x(i)}" cy="${y(d.taxa || 0)}" r="4.5" fill="var(--panel)" stroke="var(--blue)" stroke-width="2"/><circle cx="${x(i)}" cy="${y(d.taxa || 0)}" r="12" fill="transparent" data-tiph="${esc(`<b>${d.nome}</b><br>${PC(d.taxa)} de resposta<br>${N(d.responderam)} de ${N(d.enviados)} conversas`)}"/>` +
+      (i % passo === 0 || i === dias.length - 1 ? `<text x="${x(i)}" y="${H - 10}" text-anchor="middle" font-size="12" fill="var(--mut)">${curto(d.nome)}</text>` : "") + `</g>`).join("") +
+    `</svg></section>`;
+}
+
 function funilAtivo(at) {
   const resp = at.filter((r) => r.r);
   const ab = resp.filter((r) => r.st === "aberta" || r.st === "ganha"), gn = resp.filter((r) => r.st === "ganha");
@@ -435,6 +456,7 @@ function ativo(rs) {
   return `<div class="head"><h1>Conversas iniciadas pelo time</h1><p class="mut">Contatos em que o atendente abriu a conversa no dia (inclui os iniciados pelo CRM, com o aviso "Atendimento iniciado"). Respondeu é quem escreveu qualquer coisa de volta no mesmo dia. ${temCrm ? "A campanha é a da negociação mais recente do contato no RD Station CRM, cruzada pelo telefone." : "A campanha vem da tag do contato no RD Conversas (o cruzamento com o RD Station CRM ainda não está ativo)."}</p></div>` +
     `<div class="cards">` + c("Conversas iniciadas", N(at.length), "pelo time no período") + c("Responderam", drill(at.filter((r) => r.r), resp, "Todos que responderam"), "clique para ver e abrir as negociações") +
     c("Taxa de resposta", PC(ratio(resp, at.length)), "das conversas iniciadas") + c("Qualificados", N(qual), PC(ratio(qual, at.length)) + " das iniciadas") + `</div>` +
+    linhaResposta(at) +
     (temCrm ? funilAtivo(at) : "") +
     (temCrm ? porFunil(at) : "") +
     (temCrm ? `<section class="box"><div class="bh"><h2>Onde estão no funil do CRM</h2><span class="sm mut">etapa atual da negociação de cada contato</span></div>` + tabela("ativoet", grupoAtivo(at, (r) => r.fu || r.et ? (r.fu ? `${r.fu} › ` : "") + (semOrdem(r.et) || "(sem etapa)") : "(sem negociação no CRM)"), [["nome", "Funil › etapa"], ...COLS_ATIVO]) + `</section>` : "") +
@@ -525,6 +547,12 @@ window.addEventListener("hashchange", () => { lerHash(); desenhar(); });
 
 const tip = $("#tip");
 document.addEventListener("pointermove", (ev) => {
+  const th = ev.target.closest("[data-tiph]");
+  if (th) {
+    tip.innerHTML = th.dataset.tiph; tip.style.display = "block";
+    tip.style.left = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8) + "px"; tip.style.top = Math.min(ev.clientY + 14, innerHeight - tip.offsetHeight - 8) + "px";
+    return;
+  }
   const c = ev.target.closest("[data-tipd]");
   if (!c) { tip.style.display = "none"; return; }
   const [id, i] = c.dataset.tipd.split("|"), [dias, series] = TIPS[id] || [], d = dias && dias[+i];
