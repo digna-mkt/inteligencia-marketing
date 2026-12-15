@@ -86,6 +86,10 @@ main{padding:18px max(3vw,14px) 48px;max-width:1440px;margin:0 auto}
 .track>span{display:block;height:100%}
 .row .n{font-weight:700;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .funnel{display:grid;gap:10px}
+.drill{all:unset;cursor:pointer;color:var(--blue);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+#drill{position:fixed;inset:0;z-index:70;background:rgba(0,20,35,.45);display:flex;align-items:flex-start;justify-content:center;padding:5vh 16px;overflow:auto}
+#drill[hidden]{display:none}
+#drill .dbox{background:var(--panel);border-radius:16px;padding:18px;width:min(1000px,100%);box-shadow:0 20px 50px rgba(0,0,0,.25)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
 .fst{display:grid;grid-template-columns:minmax(0,160px) minmax(0,1fr) auto;gap:10px;align-items:center}
 .fst .bar{height:30px;border-radius:7px;background:var(--blue);min-width:4px}
@@ -128,6 +132,7 @@ details.def dd{margin:0;color:var(--mut)}
 </header>
 <main id="main"><div class="empty">Carregando dados…</div></main>
 <div id="tip" role="tooltip"></div>
+<div id="drill" hidden></div>
 <script>
 {
 const $ = (s) => document.querySelector(s);
@@ -146,7 +151,7 @@ const CLASSES = [
 ];
 const CL = Object.fromEntries(CLASSES.map(([k, l, c]) => [k, {l, c}]));
 const ENTRADAS = [["contato novo", "Contato novo", "var(--blue)"], ["retorno", "Retorno", "var(--navy)"]];
-const SEM_TAG = "(sem tag)";
+const SEM_TAG = "(sem tag)", SEM_FUNIL = "(sem negociação no CRM)", SEM_CAMP = "(sem campanha no CRM)";
 
 // "27/11/2026" -> número ordenável e Date
 const iso = (d) => d.slice(6) + "-" + d.slice(3, 5) + "-" + d.slice(0, 2);
@@ -154,7 +159,7 @@ const dk = (d) => +iso(d).replace(/-/g, "");
 const curto = (d) => d.slice(0, 5);
 
 let DADOS = [], GERADO = "", REGRAS = "";
-const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), open: null, sort: {atendentes: ["qualificados", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativoet: ["enviados", -1], ativoneg: ["dk", -1], ativofunil: ["ord", 1]}, funil: ""};
+const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), f: new Set(), c: new Set(), open: null, sort: {atendentes: ["qualificados", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativoet: ["enviados", -1], ativoneg: ["dk", -1], ativofunil: ["ord", 1], drill: ["dk", -1]}, funil: ""};
 
 function lerHash() {
   const t = (location.hash || "#geral").slice(1);
@@ -167,7 +172,9 @@ function opcoes() {
     e: ENTRADAS.map(([k, l]) => [k, l]),
     q: CLASSES.map(([k, l]) => [k, l]),
     a: conta((r) => [r.a || "(só bot / sem atendente)"]).map(([k]) => [k, k]),
-    t: conta((r) => r.t.length ? r.t : [SEM_TAG]).map(([k]) => [k, k])
+    t: conta((r) => r.t.length ? r.t : [SEM_TAG]).map(([k]) => [k, k]),
+    f: conta((r) => [r.fu || SEM_FUNIL]).map(([k]) => [k, k]),
+    c: conta((r) => [r.c || SEM_CAMP]).map(([k]) => [k, k])
   };
 }
 
@@ -179,6 +186,8 @@ function filtrar(semPeriodo) {
     if (S.q.size && !S.q.has(r.q)) return false;
     if (S.a.size && !S.a.has(r.a || "(só bot / sem atendente)")) return false;
     if (S.t.size && !(r.t.length ? r.t : [SEM_TAG]).some((t) => S.t.has(t))) return false;
+    if (S.f.size && !S.f.has(r.fu || SEM_FUNIL)) return false;
+    if (S.c.size && !S.c.has(r.c || SEM_CAMP)) return false;
     return true;
   });
 }
@@ -222,7 +231,7 @@ function desenharFiltros() {
   $("#filters").innerHTML =
     `<select class="sel" id="per" aria-label="Período"><option value="">Período</option><option value="ontem">Último dia</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="mes">Este mês</option><option value="tudo">Tudo</option></select>` +
     `<span class="dates"><input type="date" class="datei" id="de" aria-label="De" min="${min}" max="${max}" value="${S.de}"> <span class="mut">a</span> <input type="date" class="datei" id="ate" aria-label="Até" min="${min}" max="${max}" value="${S.ate}"></span>` +
-    msBotao("e", "Entrada", "Todas") + msBotao("q", "Qualificação", "Todas") + msBotao("a", "Atendente", "Todos") + msBotao("t", "Tag", "Todas") +
+    msBotao("e", "Entrada", "Todas") + msBotao("q", "Qualificação", "Todas") + msBotao("a", "Atendente", "Todos") + msBotao("t", "Tag", "Todas") + (DADOS.some((r) => r.fu) ? msBotao("f", "Funil", "Todos") + msBotao("c", "Campanha CRM", "Todas") : "") +
     `<button class="lnk" id="clear">Limpar filtros</button>`;
 }
 function aplicarPeriodo(p) {
@@ -302,7 +311,7 @@ function tabela(id, linhas, cols) {
   const [sc, sd] = S.sort[id];
   linhas.sort((x, y) => typeof x[sc] === "string" ? sd * x[sc].localeCompare(y[sc]) : sd * ((x[sc] ?? -1) - (y[sc] ?? -1)));
   return `<div class="scroll"><table><thead><tr>${cols.map(([k, l]) => `<th data-sort="${id}|${k}" class="${k === sc ? "on" : ""}">${l}${k === sc ? (sd < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr></thead><tbody>` +
-    linhas.map((r) => `<tr>${cols.map(([k, , f]) => `<td>${f ? f(r[k]) : esc(r[k])}</td>`).join("")}</tr>`).join("") + `</tbody></table></div>`;
+    linhas.map((r) => `<tr>${cols.map(([k, , f]) => `<td>${f ? f(r[k], r) : esc(r[k])}</td>`).join("")}</tr>`).join("") + `</tbody></table></div>`;
 }
 
 function agrupar(rs, chave) {
@@ -345,12 +354,27 @@ function campanhas(rs) {
     tabela("campanhas", g, [["nome", "Tag"], ...COLS]) + `</section>`;
 }
 
+let DRILL = [];
+const drill = (lista, n, titulo) => { DRILL.push({lista, titulo}); return `<button class="drill" data-drill="${DRILL.length - 1}" title="Ver quem respondeu">${N(n ?? lista.length)}</button>`; };
+const urlNeg = (n) => `https://crm.rdstation.com/app/deals/${encodeURIComponent(n)}`;
+function abrirDrill(i) {
+  const d = DRILL[+i]; if (!d) return;
+  const lin = d.lista.map((r) => ({dk: dk(r.d), campanha: r.c || SEM_CAMP, etapa: semOrdem(r.et) || "—", status: r.st || "sem negociação", qual: QL[r.q] || r.q || "", at: r.a || "", n: r.n}));
+  const com = lin.filter((x) => x.n);
+  $("#drill").innerHTML = `<div class="dbox" role="dialog" aria-modal="true"><div class="bh"><h2>${esc(d.titulo)}</h2><button class="lnk" data-fechar>Fechar ✕</button></div>` +
+    `<p class="sm mut">${N(lin.length)} contatos, ${N(com.length)} com negociação no RD Station CRM. "Abrir todas" abre uma aba por negociação: se o navegador bloquear, permita pop-ups para esta página.</p>` +
+    `<div class="chips"><button class="btn pr" data-abrirtodas>Abrir todas (${N(com.length)})</button><button class="btn" data-copiar>Copiar links</button></div>` +
+    tabela("drill", lin, [["dk", "Dia", (v) => String(v).slice(6, 8) + "/" + String(v).slice(4, 6)], ["campanha", "Campanha no CRM"], ["etapa", "Etapa"], ["status", "Status"], ["qual", "Qualificação"], ["at", "Atendente"],
+      ["n", "Negociação", (v) => v ? `<a href="${urlNeg(v)}" target="_blank" rel="noopener">abrir ↗</a>` : "—"]]) + `</div>`;
+  $("#drill").dataset.i = i; $("#drill").hidden = false;
+}
+
 function grupoAtivo(rs, chave) {
   const m = new Map();
-  for (const r of rs) for (const k of [].concat(chave(r))) { if (!m.has(k)) m.set(k, {nome: k, enviados: 0, responderam: 0, qualificados: 0, abertas: 0, ganhas: 0, perdidas: 0}); const o = m.get(k); o.enviados++; if (r.r) o.responderam++; if (r.q === "qualificado") o.qualificados++; if (r.st === "ganha") o.ganhas++; else if (r.st === "perdida") o.perdidas++; else if (r.st === "aberta") o.abertas++; }
+  for (const r of rs) for (const k of [].concat(chave(r))) { if (!m.has(k)) m.set(k, {nome: k, enviados: 0, responderam: 0, qualificados: 0, abertas: 0, ganhas: 0, perdidas: 0, lista: []}); const o = m.get(k); o.enviados++; if (r.r) { o.responderam++; o.lista.push(r); } if (r.q === "qualificado") o.qualificados++; if (r.st === "ganha") o.ganhas++; else if (r.st === "perdida") o.perdidas++; else if (r.st === "aberta") o.abertas++; }
   return [...m.values()].map((o) => ({...o, taxa: ratio(o.responderam, o.enviados), taxaq: ratio(o.qualificados, o.enviados), taxag: ratio(o.ganhas, o.enviados)}));
 }
-const COLS_ATIVO = [["enviados", "Conversas iniciadas", N], ["responderam", "Responderam", N], ["taxa", "Taxa de resposta", PC], ["qualificados", "Qualificados", N], ["abertas", "Negociações abertas", N], ["ganhas", "Ganhas", N], ["perdidas", "Perdidas", N], ["taxag", "Ganhas / iniciadas", PC]];
+const COLS_ATIVO = [["enviados", "Conversas iniciadas", N], ["responderam", "Responderam", (v, r) => drill(r.lista, v, `Responderam: ${semOrdem(r.nome)}`)], ["taxa", "Taxa de resposta", PC], ["qualificados", "Qualificados", N], ["abertas", "Negociações abertas", N], ["ganhas", "Ganhas", N], ["perdidas", "Perdidas", N], ["taxag", "Ganhas / iniciadas", PC]];
 
 const QL = {qualificado: "Qualificado", nao_qualificado: "Não qualificado", revisar: "Revisar", excluido: "Excluído", sem_texto_cliente: "Sem texto"};
 function listaNegociacoes(at) {
@@ -364,23 +388,24 @@ const semOrdem = (e) => (e || "").replace(/^\d+\.\s*/, "");
 function porFunil(at) {
   const funis = [...new Set(at.map((r) => r.fu).filter(Boolean))].sort((a, b) => at.filter((r) => r.fu === b).length - at.filter((r) => r.fu === a).length);
   if (!funis.length) return "";
-  if (!funis.includes(S.funil)) S.funil = funis[0];
-  const doFunil = at.filter((r) => r.fu === S.funil);
+  return funis.map((fn) => blocoFunil(fn, at.filter((r) => r.fu === fn))).join("");
+}
+function blocoFunil(fn, doFunil) {
   const etapas = grupoAtivo(doFunil, (r) => r.et || "99. (sem etapa)").sort((a, b) => a.nome.localeCompare(b.nome, "pt", {numeric: true}));
   const max = Math.max(1, ...etapas.map((x) => x.enviados));
   const seg = (v, tot, cor) => v ? `<span style="width:${(v / tot * 100).toFixed(1)}%;background:${cor}"></span>` : "";
-  return `<section class="box"><div class="bh"><h2>Por funil do CRM</h2><span class="sm mut">etapas na ordem do funil · barra: abertas, ganhas e perdidas</span></div>` +
-    `<div class="chips">${funis.map((f) => `<button class="btn${f === S.funil ? " pr" : ""}" data-funil="${esc(f)}">${esc(f)} (${N(at.filter((r) => r.fu === f).length)})</button>`).join(" ")}</div>` +
-    `<div class="rows">` + etapas.map((x) => `<div class="row"><span>${esc(semOrdem(x.nome))}</span><div class="track" style="width:${(x.enviados / max * 100).toFixed(1)}%">${seg(x.abertas, x.enviados, "var(--blue)")}${seg(x.ganhas, x.enviados, "var(--green)")}${seg(x.perdidas, x.enviados, "var(--amber)")}</div><span class="n">${N(x.enviados)} · ${N(x.responderam)} resp.</span></div>`).join("") + `</div>` +
+  return `<section class="box"><div class="bh"><h2>Funil: ${esc(fn)}</h2><span class="sm mut">${N(doFunil.length)} conversas · etapas na ordem do funil · barra: abertas, ganhas e perdidas</span></div>` +
+    `<div class="rows">` + etapas.map((x) => `<div class="row"><span>${esc(semOrdem(x.nome))}</span><div class="track" style="width:${(x.enviados / max * 100).toFixed(1)}%">${seg(x.abertas, x.enviados, "var(--blue)")}${seg(x.ganhas, x.enviados, "var(--green)")}${seg(x.perdidas, x.enviados, "var(--amber)")}</div><span class="n">${N(x.enviados)} · ${drill(x.lista, x.responderam, `Responderam: ${semOrdem(x.nome)}`)} resp.</span></div>`).join("") + `</div>` +
     tabela("ativofunil", etapas.map((x) => ({...x, nome: semOrdem(x.nome), ord: x.nome})), [["nome", "Etapa"], ...COLS_ATIVO]) + `</section>`;
 }
 
 function funilAtivo(at) {
   const resp = at.filter((r) => r.r);
-  const f = [["Conversas iniciadas", at.length], ["Responderam", resp.length],
-    ["Com negociação aberta ou ganha", resp.filter((r) => r.st === "aberta" || r.st === "ganha").length], ["Negociação ganha no CRM", resp.filter((r) => r.st === "ganha").length]];
+  const ab = resp.filter((r) => r.st === "aberta" || r.st === "ganha"), gn = resp.filter((r) => r.st === "ganha");
+  const f = [["Conversas iniciadas", at.length], ["Responderam", resp.length, resp],
+    ["Com negociação aberta ou ganha", ab.length, ab], ["Negociação ganha no CRM", gn.length, gn]];
   return `<section class="box flat"><div class="bh"><h2>Funil do ativo</h2><span class="sm mut">da conversa iniciada à venda, contando só quem respondeu nas etapas do CRM</span></div><div class="funnel">` +
-    f.map(([l, n], i) => `<div class="fst"><span><b>${l}</b>${i ? `<br><span class="sm mut">${PC(ratio(n, f[i - 1][1]))} da etapa anterior</span>` : ""}</span><div class="bar" style="width:${at.length ? (n / at.length * 100).toFixed(1) : 0}%"></div><span class="n">${N(n)}</span></div>`).join("") + `</div></section>`;
+    f.map(([l, n, lista], i) => `<div class="fst"><span><b>${l}</b>${i ? `<br><span class="sm mut">${PC(ratio(n, f[i - 1][1]))} da etapa anterior</span>` : ""}</span><div class="bar" style="width:${at.length ? (n / at.length * 100).toFixed(1) : 0}%"></div><span class="n">${lista ? drill(lista, n, l) : N(n)}</span></div>`).join("") + `</div></section>`;
 }
 
 function ativo(rs) {
@@ -394,7 +419,7 @@ function ativo(rs) {
   const dias = grupoAtivo(at, (r) => r.d).sort((a, b) => dk(a.nome) - dk(b.nome));
   const maxd = Math.max(1, ...dias.map((x) => x.enviados));
   return `<div class="head"><h1>Conversas iniciadas pelo time</h1><p class="mut">Contatos em que o atendente abriu a conversa no dia (inclui os iniciados pelo CRM, com o aviso "Atendimento iniciado"). Respondeu é quem escreveu qualquer coisa de volta no mesmo dia. ${temCrm ? "A campanha é a da negociação mais recente do contato no RD Station CRM, cruzada pelo telefone." : "A campanha vem da tag do contato no RD Conversas (o cruzamento com o RD Station CRM ainda não está ativo)."}</p></div>` +
-    `<div class="cards">` + c("Conversas iniciadas", N(at.length), "pelo time no período") + c("Responderam", N(resp), "escreveram de volta") +
+    `<div class="cards">` + c("Conversas iniciadas", N(at.length), "pelo time no período") + c("Responderam", drill(at.filter((r) => r.r), resp, "Todos que responderam"), "clique para ver e abrir as negociações") +
     c("Taxa de resposta", PC(ratio(resp, at.length)), "das conversas iniciadas") + c("Qualificados", N(qual), PC(ratio(qual, at.length)) + " das iniciadas") + `</div>` +
     (temCrm ? funilAtivo(at) : "") +
     (temCrm ? porFunil(at) : "") +
@@ -422,6 +447,7 @@ function definicoes() {
 
 /* ---------- montagem ---------- */
 function desenhar() {
+  DRILL = [];
   for (const a of document.querySelectorAll("#tabs a")) a.classList.toggle("on", a.dataset.tab === S.tab);
   desenharFiltros();
   const rs = filtrar();
@@ -456,14 +482,21 @@ function csv(id) {
 }
 
 document.addEventListener("click", (ev) => {
-  const bf = ev.target.closest("[data-funil]");
-  if (bf) { S.funil = bf.dataset.funil; desenhar(); return; }
+  const dr = ev.target.closest("[data-drill]");
+  if (dr) { abrirDrill(dr.dataset.drill); return; }
+  if (ev.target.closest("[data-fechar]") || ev.target.id === "drill") { $("#drill").hidden = true; return; }
+  if (ev.target.closest("[data-abrirtodas]") || ev.target.closest("[data-copiar]")) {
+    const d = DRILL[+$("#drill").dataset.i], urls = d.lista.filter((r) => r.n).map((r) => urlNeg(r.n));
+    if (ev.target.closest("[data-copiar]")) { navigator.clipboard && navigator.clipboard.writeText(urls.join("\n")); ev.target.closest("button").textContent = "Links copiados"; }
+    else urls.forEach((u) => window.open(u, "_blank", "noopener"));
+    return;
+  }
   const el = ev.target.closest("[data-ms],[data-all],[data-none],#clear,[data-sort],[data-csv]");
   if (!el) { if (S.open && !ev.target.closest(".pop")) { S.open = null; desenharFiltros(); } return; }
   if (el.dataset.ms) { S.open = S.open === el.dataset.ms ? null : el.dataset.ms; desenharFiltros(); return; }
   if (el.dataset.all) { const k = el.dataset.all; opcoes()[k].forEach(([v]) => S[k].add(v)); desenhar(); return; }
   if (el.dataset.none) { S[el.dataset.none].clear(); desenhar(); return; }
-  if (el.id === "clear") { for (const k of ["e", "q", "a", "t"]) S[k].clear(); aplicarPeriodo("tudo"); S.open = null; desenhar(); return; }
+  if (el.id === "clear") { for (const k of ["e", "q", "a", "t", "f", "c"]) S[k].clear(); aplicarPeriodo("tudo"); S.open = null; desenhar(); return; }
   if (el.dataset.sort) { const [id, k] = el.dataset.sort.split("|"); const s = S.sort[id]; S.sort[id] = s[0] === k ? [k, -s[1]] : [k, k === "nome" ? 1 : -1]; desenhar(); return; }
   if (el.dataset.csv) csv(el.dataset.csv);
 });
