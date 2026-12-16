@@ -628,18 +628,23 @@ ROOT.addEventListener("pointermove", (ev) => {
 
 }
 
+const montado = () => ROOT && ROOT.querySelector && ROOT.querySelector("#tv-main");
+let PRONTO = false, PROMESSA = null;
 function carregar() {
-fetch(OPT.data + "meta.json", {cache: "no-store"}).then((r) => r.ok ? r.json() : null).then((j) => { MA = j; if (DADOS.length) desenhar(); }).catch(() => {});
-fetch(OPT.data + "google.json", {cache: "no-store"}).then((r) => r.ok ? r.json() : null).then((j) => { GA = j; if (DADOS.length) desenhar(); }).catch(() => {});
-fetch(OPT.base + "dados.json", {cache: "no-store"}).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((j) => {
+if (PROMESSA) return PROMESSA;
+fetch(OPT.data + "meta.json", {cache: "no-store"}).then((r) => r.ok ? r.json() : null).then((j) => { MA = j; if (DADOS.length && montado()) desenhar(); }).catch(() => {});
+fetch(OPT.data + "google.json", {cache: "no-store"}).then((r) => r.ok ? r.json() : null).then((j) => { GA = j; if (DADOS.length && montado()) desenhar(); }).catch(() => {});
+return PROMESSA = fetch(OPT.base + "dados.json", {cache: "no-store"}).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((j) => {
   PL = j.planilha || {};
   VENDAS = (j.vendas || []).filter((v) => v.d).map((v) => ({d: v.d.slice(8, 10) + "/" + v.d.slice(5, 7) + "/" + v.d.slice(0, 4), iso: v.d, fu: v.fu, fo: v.fo, c: v.c, n: v.n, st: "ganha", t: [], q: "", a: ""}));
   DADOS = (j.registros || []).filter((r) => !/^SDR - Parque da Paz$/i.test(r.fu || "")); // funil fora do escopo do Televendas
-  GERADO = j.gerado_em || ""; REGRAS = j.regras || "";
+  GERADO = j.gerado_em || ""; REGRAS = j.regras || ""; PRONTO = true;
+  if (!montado()) return;
   $("#tv-fresh").innerHTML = `<span class="dot"></span>Atualizado em ${esc(GERADO)} · ${esc(REGRAS)}`;
   if (OPT.periodo) periodoExterno(); else aplicarPeriodo("tudo");
   desenhar();
 }).catch(() => {
+  if (!montado()) return;
   $("#tv-fresh").textContent = "Sem dados";
   $("#tv-main").innerHTML = `<div class="note">Ainda não há dados. Rode a ação "Conversas para a planilha" no GitHub para gerar o arquivo dados.json.</div>`;
 });
@@ -660,10 +665,16 @@ function montar(el, opts) {
   const novo = ROOT !== el;
   ROOT = el; el.innerHTML = SHELL(OPT.solo); ouvir();
   if (OPT.solo === false && (S.tab === "gads" || S.tab === "meta")) S.tab = "geral";
-  if (!carregado) { carregado = true; carregar(); return; }
+  if (!PRONTO) { carregar(); if (PROMESSA) PROMESSA.then(() => { if (PRONTO && ROOT === el) { if (OPT.periodo) periodoExterno(); desenhar(); } }); return; }
   if (OPT.periodo) periodoExterno();
   $("#tv-fresh").innerHTML = `<span class="dot"></span>Atualizado em ${esc(GERADO)} · ${esc(REGRAS)}`;
   desenhar();
 }
-return {montar};
+// Para a Visão geral do BI Comercial: qualificados no RD Conversas no intervalo [a, b) em milissegundos.
+function qualificados(a, b) {
+  const de = new Date(a).toISOString().slice(0, 10), ate = new Date(Math.max(a, b - 1)).toISOString().slice(0, 10);
+  return DADOS.filter((r) => { const x = iso(r.d); return x >= de && x <= ate && r.q === "qualificado"; }).length;
+}
+function preparar(opts) { if (!PROMESSA) OPT = Object.assign({base: "", data: "../data/"}, opts || {}); return carregar() || Promise.resolve(); }
+return {montar, preparar, qualificados, pronto: () => PRONTO};
 })();
