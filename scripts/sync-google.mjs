@@ -3,7 +3,14 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-const URL_CSV = (process.env.GOOGLE_ADS_CSV_URL || '').trim();
+// aceita o link publicado em HTML (pubhtml) ou sem output=csv e converte para CSV
+const URL_CSV = (() => {
+  let u = (process.env.GOOGLE_ADS_CSV_URL || '').trim();
+  if (!u) return u;
+  u = u.replace('/pubhtml', '/pub');
+  if (/\/pub\b/.test(u) && !/output=csv/.test(u)) u = u.replace(/[?&]output=[^&]*/g, '') + (u.includes('?') ? '&' : '?') + 'output=csv';
+  return u.replace('?&', '?');
+})();
 const OUT = process.env.OUT_DIR || 'data';
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
