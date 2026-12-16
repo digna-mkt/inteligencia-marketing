@@ -224,7 +224,11 @@ function defaults(){for(const f of FUN){if(cfg.qual[f.id]==null){const i=f.st.fi
 function applyBrand(){for(const f of FUN)f.m=cfg.marca[f.id]||'pd';for(const d of D)d.m=FI[d.ef].m}
 const saveCfg=()=>{try{localStorage.setItem('bi-digna-cfg-v2',JSON.stringify(cfg))}catch(e){}};
 function deriveQ(){for(const d of D){d.qa=null;d.qf=null;for(const e of d.h){const q=cfg.qual[e.f];if(q!=null&&q>=0&&e.s>=q){d.qa=e.t;d.qf=e.f;break}}
-  if(d.qa==null&&d.st==='won'&&cfg.qual[d.cf]>=0){d.qa=d.ca;d.qf=d.cf}d.qi=!d.hh&&d.qa!=null}}
+  if(d.qa==null&&d.st==='won'&&cfg.qual[d.cf]>=0){d.qa=d.ca;d.qf=d.cf}
+  // Desqualificações manuais: negociações que entraram direto na etapa de negociação por automação não contam como qualificadas.
+  if(d.qa!=null&&d.cp!=null){const n=CI[d.cp]&&CI[d.cp].n;for(const x of DESQ)if(n===x.camp&&d.qa>=x.de&&d.qa<x.ate){d.qa=null;d.qf=null;d.desq=x.motivo;break}}
+  d.qi=!d.hh&&d.qa!=null}}
+const DESQ=[{camp:'[Digna - CRM] Digna Pet',de:Date.UTC(2026,10,1),ate:Date.UTC(2026,11,1),motivo:'Automação do Pet (inserida direto em Negociação)'}];
 /* vendas registradas fora do RD (lançadas pela equipe) */
 const VM_ORIG={meta:'Meta Ads',outra:'Outra origem','':'Origem não informada'};
 const vmList=()=>(cfg.vendas||[]).filter(v=>v&&v.d&&v.n>0&&!(cfg.vendasDel||[]).includes(v.id));
