@@ -131,6 +131,7 @@ details.def dd{margin:0;color:var(--mut)}
     <a href="#geral" data-tab="geral">Funil completo</a>
     <a href="#receptivo" data-tab="receptivo">Receptivo (cliente procurou)</a>
     <a href="#ativo" data-tab="ativo">Ativo do time</a>
+    <a href="#gads" data-tab="gads">Google Ads</a>
     <a href="#atendentes" data-tab="atendentes">Atendentes</a>
     <a href="#motivos" data-tab="motivos">Motivos da qualificação</a>
     <a href="#campanhas" data-tab="campanhas">Tags do RD Conversas</a>
@@ -172,11 +173,11 @@ const dk = (d) => +iso(d).replace(/-/g, "");
 const curto = (d) => d.slice(0, 5);
 
 let DADOS = [], GERADO = "", REGRAS = "";
-const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), f: new Set(), c: new Set(), i: new Set(), o: new Set(), open: null, sort: {atendentes: ["qualificados", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativoet: ["enviados", -1], ativoneg: ["dk", -1], ativofunil: ["ord", 1], fontes: ["contatos", -1], inicio: ["contatos", -1], drill: ["dk", -1]}, funil: ""};
+const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), f: new Set(), c: new Set(), i: new Set(), o: new Set(), open: null, sort: {atendentes: ["qualificados", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativoet: ["enviados", -1], ativoneg: ["dk", -1], ativofunil: ["ord", 1], gads: ["custo", -1], gadsd: ["dia", -1], fontes: ["contatos", -1], inicio: ["contatos", -1], drill: ["dk", -1]}, funil: ""};
 
 function lerHash() {
   const t = (location.hash || "#geral").slice(1);
-  S.tab = ["geral", "receptivo", "atendentes", "motivos", "campanhas", "ativo"].includes(t) ? t : "geral";
+  S.tab = ["geral", "receptivo", "gads", "atendentes", "motivos", "campanhas", "ativo"].includes(t) ? t : "geral";
 }
 
 function opcoes() {
@@ -345,7 +346,42 @@ function blocoGA(rs, rec) {
     c("Vieram de mensagem pronta de anúncio", N(anuncio.length), "identificados pelo texto da conversa") +
     (rs.some((r) => r.fo) ? (() => { const gg = rs.filter((r) => /google/i.test(r.fo || "")), gq = gg.filter((r) => r.q === "qualificado").length; return c("Leads com fonte Google no CRM", N(gg.length), `${N(gq)} qualificados · ${R$(gg.length ? custo / gg.length : null)} por lead`); })() : "") + `</div>` +
     (camps ? `<div class="rows">${camps}</div>` : `<p class="mut sm">Sem investimento no período.</p>`) +
-    `<p class="sm mut">O Google Ads não diz qual conversa veio de qual clique, então o custo por conversa é uma divisão simples do investimento pelo receptivo do período. Investimento da conta do plano Digna, ligado ao funil Venda de plano.</p></section>`;
+    `<p class="sm mut">Investimento da conta do plano Digna (funil Venda de plano). Impressões, cliques, conversões e o detalhe por campanha e por dia estão na aba <a href="#gads">Google Ads</a>.</p></section>`;
+}
+
+function gads(rs) {
+  if (!GA || !GA.ok || !GA.days) return `<div class="head"><h1>Google Ads</h1></div><div class="note">Os dados do Google Ads ainda não chegaram.</div>`;
+  const de = S.de || "0000", ate = S.ate || "9999";
+  const R$ = (v) => v == null || !isFinite(v) ? "—" : v.toLocaleString("pt-BR", {style: "currency", currency: (GA.info && GA.info.moeda) || "BRL"});
+  const T = {custo: 0, impr: 0, cliques: 0, conv: 0, todas: 0}, porCamp = new Map(), porDiaM = new Map();
+  for (const [dia, linhas] of Object.entries(GA.days)) {
+    if (dia < de || dia > ate) continue;
+    for (const [id, cents, impr, cl, cv, tc] of linhas) {
+      const v = {custo: cents / 100, impr, cliques: cl, conv: cv, todas: tc || 0};
+      const cp = porCamp.get(id) || {custo: 0, impr: 0, cliques: 0, conv: 0, todas: 0}, dd = porDiaM.get(dia) || {custo: 0, impr: 0, cliques: 0, conv: 0, todas: 0};
+      for (const k in v) { T[k] += v[k]; cp[k] += v[k]; dd[k] += v[k]; }
+      porCamp.set(id, cp); porDiaM.set(dia, dd);
+    }
+  }
+  const deriv = (x) => Object.assign(x, {ctr: ratio(x.cliques, x.impr), cpc: x.cliques ? x.custo / x.cliques : null, cpa: x.conv ? x.custo / x.conv : null, tconv: ratio(x.conv, x.cliques)});
+  deriv(T);
+  const camps = [...porCamp].map(([id, x]) => { const c = GA.camps[id] || [id, "", ""]; return deriv(Object.assign({nome: c[0], tipo: c[1], status: c[2]}, x)); });
+  const dias = [...porDiaM].sort((a, b) => a[0].localeCompare(b[0])).map(([d, x]) => deriv(Object.assign({d}, x)));
+  const rec = rs.filter(RECEP), qrec = rec.filter((r) => r.q === "qualificado").length, gg = rs.filter((r) => /google/i.test(r.fo || ""));
+  const c = (l, v, sub) => `<div class="card"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
+  const max = Math.max(1, ...dias.map((x) => x.custo)), nf0 = (v) => N(Math.round(v * 10) / 10);
+  const STAT = {ENABLED: "ativa", PAUSED: "pausada", REMOVED: "removida"};
+  return `<div class="head"><h1>Google Ads</h1><p class="mut">${fonte("ga")} Tudo o que a conta ${esc((GA.info && GA.info.conta) || "")} (${esc((GA.info && GA.info.conta_id) || "")}) gastou e entregou no período filtrado. Dados atualizados em ${esc(((GA.info && GA.info.atualizado_em) || "").replace("T", " "))}. Os filtros de atendente, funil e qualificação não mudam estes números, só o período.</p></div>` +
+    `<div class="cards">` + c("Investido", R$(T.custo), `${N(dias.length)} dias com veiculação`) + c("Impressões", N(T.impr), "vezes que o anúncio apareceu") + c("Cliques", N(T.cliques), `CTR ${PC(T.ctr)}`) +
+    c("Custo por clique", R$(T.cpc), "média do período") + c("Conversões", nf0(T.conv), `${nf0(T.todas)} contando todas as ações`) + c("Custo por conversão", R$(T.cpa), `taxa de conversão ${PC(T.tconv)}`) + `</div>` +
+    `<section class="box"><div class="bh"><h2>Resultado no Televendas</h2>${fonte("ga", "cv", "crm")}</div><div class="cards">` +
+    c("Conversas receptivas", N(rec.length), `${R$(rec.length ? T.custo / rec.length : null)} de investimento por conversa`) + c("Qualificados receptivos", N(qrec), `${R$(qrec ? T.custo / qrec : null)} por qualificado`) +
+    c("Leads com fonte Google no CRM", N(gg.length), `${N(gg.filter((r) => r.q === "qualificado").length)} qualificados`) + `</div>` +
+    `<p class="sm mut">O Google Ads conta as conversões que ele mesmo mede (cliques no WhatsApp, formulário ou ligação, conforme a configuração da conta). As conversas e os qualificados vêm do RD Conversas; a divisão do investimento por eles é uma conta de referência.</p></section>` +
+    `<section class="box"><div class="bh"><h2>Investimento por dia</h2><span class="sm mut">passe o mouse para ver cliques e conversões</span></div><div class="days" role="img" aria-label="Investimento por dia">` +
+    dias.map((x) => `<div class="dcol" title="${esc(`${x.d.slice(8)}/${x.d.slice(5, 7)}: ${R$(x.custo)} · ${N(x.impr)} impressões · ${N(x.cliques)} cliques · ${nf0(x.conv)} conversões`)}"><span class="t">${Math.round(x.custo)}</span><div class="dstack" style="height:${(x.custo / max * 100).toFixed(1)}%"><span style="height:100%;background:var(--green)"></span></div><span class="x">${x.d.slice(8)}/${x.d.slice(5, 7)}</span></div>`).join("") + `</div></section>` +
+    `<section class="box"><div class="bh"><h2>Por campanha</h2></div>` + tabela("gads", camps, [["nome", "Campanha"], ["tipo", "Tipo"], ["status", "Status hoje", (v) => STAT[v] || esc(v)], ["custo", "Investido", R$], ["impr", "Impressões", N], ["cliques", "Cliques", N], ["ctr", "CTR", PC], ["cpc", "CPC", R$], ["conv", "Conversões", nf0], ["cpa", "Custo por conversão", R$]]) + `</section>` +
+    `<section class="box"><div class="bh"><h2>Por dia</h2></div>` + tabela("gadsd", dias.reverse().map((x) => Object.assign(x, {dia: x.d})), [["dia", "Dia", (v) => `${v.slice(8)}/${v.slice(5, 7)}/${v.slice(0, 4)}`], ["custo", "Investido", R$], ["impr", "Impressões", N], ["cliques", "Cliques", N], ["ctr", "CTR", PC], ["cpc", "CPC", R$], ["conv", "Conversões", nf0], ["cpa", "Custo por conversão", R$]]) + `</section>`;
 }
 
 function limites() {
@@ -566,7 +602,7 @@ function desenhar() {
   if (S.de && S.ate) ctx.push(S.de === S.ate ? curtoIso(S.de) : `${curtoIso(S.de)} a ${curtoIso(S.ate)}`);
   if (ant) ctx.push(`comparado com ${curtoIso(p[0])} a ${curtoIso(p[1])}`);
   $("#ctx").innerHTML = ctx.map((c) => `<span class="pill">${esc(c)}</span>`).join("");
-  $("#main").innerHTML = S.tab === "atendentes" ? atendentes(rs) : S.tab === "motivos" ? motivos(rs) : S.tab === "campanhas" ? campanhas(rs) : S.tab === "receptivo" ? receptivo(rs) : S.tab === "ativo" ? ativo(rs) : geral(rs, ant);
+  $("#main").innerHTML = S.tab === "atendentes" ? atendentes(rs) : S.tab === "motivos" ? motivos(rs) : S.tab === "campanhas" ? campanhas(rs) : S.tab === "receptivo" ? receptivo(rs) : S.tab === "gads" ? gads(rs) : S.tab === "ativo" ? ativo(rs) : geral(rs, ant);
 }
 const curtoIso = (s) => s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4);
 
