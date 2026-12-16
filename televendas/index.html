@@ -57,6 +57,8 @@ input[type=checkbox]{accent-color:var(--blue);width:17px;height:17px;margin-top:
 .tabs a.on{color:var(--blue2);border-color:var(--blue)}
 main{padding:18px max(3vw,14px) 48px;max-width:1440px;margin:0 auto}
 .head{margin-bottom:16px}
+.src{display:inline-flex;gap:4px;flex-wrap:wrap}.src i{font-style:normal;font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 7px;white-space:nowrap}.src .cv{background:#e3f1fb;color:#0d5d88}.src .crm{background:#fdeedd;color:#8a4b08}.src .ga{background:#e6f4ea;color:#1e6b34}.src .rdm{background:#efe7fb;color:#5b2d9a}
+.lim{font-size:13.5px}.lim li{margin:4px 0}
 .note{background:var(--warn);color:var(--warnink);border-radius:10px;padding:9px 13px;font-size:13.5px;margin:0 0 14px}
 .grid{display:grid;gap:14px}
 .g2{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr))}
@@ -126,11 +128,12 @@ details.def dd{margin:0;color:var(--mut)}
   </div>
   <div class="filters" id="filters"></div>
   <nav class="tabs" id="tabs" aria-label="Telas">
-    <a href="#geral" data-tab="geral">Visão geral</a>
-    <a href="#atendentes" data-tab="atendentes">Atendentes</a>
-    <a href="#motivos" data-tab="motivos">Motivos</a>
-    <a href="#campanhas" data-tab="campanhas">Origem e campanhas</a>
+    <a href="#geral" data-tab="geral">Funil completo</a>
+    <a href="#receptivo" data-tab="receptivo">Receptivo (cliente procurou)</a>
     <a href="#ativo" data-tab="ativo">Ativo do time</a>
+    <a href="#atendentes" data-tab="atendentes">Atendentes</a>
+    <a href="#motivos" data-tab="motivos">Motivos da qualificação</a>
+    <a href="#campanhas" data-tab="campanhas">Tags do RD Conversas</a>
   </nav>
 </header>
 <main id="main"><div class="empty">Carregando dados…</div></main>
@@ -153,7 +156,11 @@ const CLASSES = [
   ["sem_texto_cliente", "Sem texto", "var(--grey)"]
 ];
 const CL = Object.fromEntries(CLASSES.map(([k, l, c]) => [k, {l, c}]));
-const ENTRADAS = [["contato novo", "Contato novo", "var(--blue)"], ["retorno", "Retorno", "var(--navy)"]];
+const ENTRADAS = [["contato novo", "Primeira conversa no RD", "var(--blue)"], ["retorno", "Já conversou antes", "var(--navy)"]];
+const FONTE = {cv: "RD Conversas", crm: "RD Station CRM", ga: "Google Ads", rdm: "RD Marketing"};
+const fonte = (...ks) => `<span class="src">${ks.map((k) => `<i class="${k}">${FONTE[k]}</i>`).join("")}</span>`;
+const RECEP = (r) => r.ini === "cliente" || r.ini === "bot";
+let GA = null;
 const INICIO = [["time", "Iniciada pelo time", "var(--blue)"], ["cliente", "Iniciada pelo cliente", "var(--green)"], ["bot", "Chegou pelo bot", "var(--amber)"]];
 const INI_ROT = Object.fromEntries(INICIO.map(([k, l]) => [k, l])), SEM_INI = "(sem informação)";
 const SEM_TAG = "(sem tag)", SEM_FUNIL = "(sem negociação no CRM)", SEM_CAMP = "(sem campanha no CRM)";
@@ -168,7 +175,7 @@ const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set
 
 function lerHash() {
   const t = (location.hash || "#geral").slice(1);
-  S.tab = ["geral", "atendentes", "motivos", "campanhas", "ativo"].includes(t) ? t : "geral";
+  S.tab = ["geral", "receptivo", "atendentes", "motivos", "campanhas", "ativo"].includes(t) ? t : "geral";
 }
 
 function opcoes() {
@@ -238,7 +245,7 @@ function desenharFiltros() {
   $("#filters").innerHTML =
     `<select class="sel" id="per" aria-label="Período"><option value="">Período</option><option value="ontem">Último dia</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="mes">Este mês</option><option value="tudo">Tudo</option></select>` +
     `<span class="dates"><input type="date" class="datei" id="de" aria-label="De" min="${min}" max="${max}" value="${S.de}"> <span class="mut">a</span> <input type="date" class="datei" id="ate" aria-label="Até" min="${min}" max="${max}" value="${S.ate}"></span>` +
-    msBotao("e", "Entrada", "Todas") + msBotao("q", "Qualificação", "Todas") + msBotao("i", "Quem iniciou", "Todos") + msBotao("a", "Atendente", "Todos") + msBotao("t", "Tag", "Todas") + (DADOS.some((r) => r.fu) ? msBotao("f", "Funil", "Todos") + msBotao("c", "Campanha CRM", "Todas") : "") +
+    msBotao("e", "Histórico no RD", "Todos") + msBotao("q", "Qualificação", "Todas") + msBotao("i", "Quem iniciou", "Todos") + msBotao("a", "Atendente", "Todos") + msBotao("t", "Tag", "Todas") + (DADOS.some((r) => r.fu) ? msBotao("f", "Funil (CRM)", "Todos") + msBotao("c", "Campanha (CRM)", "Todas") : "") +
     `<button class="lnk" id="clear">Limpar filtros</button>`;
 }
 function aplicarPeriodo(p) {
@@ -294,25 +301,70 @@ const legenda = (series) => `<div class="leg">${series.map(([, l, c]) => `<span>
 
 let TIPS = {};
 function geral(rs, ant) {
-  const t = totais(rs), a = ant ? totais(ant) : null;
-  const dE = porDia(rs, "e"), dQ = porDia(rs, "q");
   const dI = porDia(rs, "ini");
-  TIPS = {de: [dE, ENTRADAS], dq: [dQ, CLASSES], di: [dI, INICIO]};
-  const pico = dE.reduce((x, d) => !x || d.n > x.n ? d : x, null);
-  const frase = rs.length ? `${N(t.contatos)} entradas no Televendas, ${N(t.qualificado)} qualificadas. ${PC(t.resposta)} dos contatos responderam e ${PC(t.taxa)} de quem respondeu se qualificou.` + (pico ? ` O dia de mais movimento foi ${pico.d}, com ${N(pico.n)} entradas.` : "") : "Nenhum contato com esses filtros.";
-  const f = [["Entradas", t.contatos], ["Responderam", t.escreveram], ["Qualificados", t.qualificado]];
-  return `<div class="head"><h1>Entradas e qualificação do Televendas</h1><p class="mut">${esc(frase)}</p></div>` +
-    cartoes(t, a) +
-    `<div class="grid g2">` +
-    `<section class="box flat"><div class="bh"><h2>Entradas por dia</h2>${legenda(ENTRADAS)}</div>${colunas(dE, ENTRADAS, "de")}</section>` +
-    `<section class="box flat"><div class="bh"><h2>Qualificação por dia</h2>${legenda(CLASSES)}</div>${colunas(dQ, CLASSES, "dq")}</section>` +
-    `</div><div class="grid g2" style="margin-top:14px">` +
-    `<section class="box flat"><div class="bh"><h2>Do contato à qualificação</h2><span class="sm mut">no período filtrado</span></div><div class="funnel">` +
-    f.map(([l, n], i) => `<div class="fst"><span><b>${l}</b>${i ? `<br><span class="sm mut">${PC(ratio(n, f[i - 1][1]))} da etapa anterior</span>` : ""}</span><div class="bar" style="width:${t.contatos ? (n / t.contatos * 100).toFixed(1) : 0}%"></div><span class="n">${N(n)}</span></div>`).join("") +
-    `</div></section>` +
-    `<section class="box flat"><div class="bh"><h2>Como os contatos terminaram</h2></div><div class="rows">` +
-    CLASSES.map(([k, l, c]) => `<div class="row"><span>${l}</span><div class="track"><span style="width:${t.contatos ? (t[k] / t.contatos * 100).toFixed(1) : 0}%;background:${c}"></span></div><span class="n">${N(t[k])} · ${PC(ratio(t[k], t.contatos))}</span></div>`).join("") +
-    `</div></section></div>` + quemIniciou(rs, dI) + definicoes();
+  TIPS = {di: [dI, INICIO]};
+  const rec = rs.filter(RECEP), atv = rs.filter((r) => r.ini === "time");
+  const q = (l) => l.filter((r) => r.q === "qualificado").length, g = (l) => l.filter((r) => r.st === "ganha").length;
+  const c = (l, v, sub, f) => `<div class="card"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div><div>${f}</div></div>`;
+  const frase = rs.length ? `${N(rs.length)} conversas no Televendas: ${N(rec.length)} em que o cliente procurou a Digna (${N(q(rec))} qualificadas) e ${N(atv.length)} abertas pelo time (${N(q(atv))} qualificadas).` : "Nenhum contato com esses filtros.";
+  return `<div class="head"><h1>Funil completo do Televendas</h1><p class="mut">${esc(frase)} Cada número traz a fonte: <b>RD Conversas</b> diz como a conversa começou e o que o cliente escreveu, <b>RD Station CRM</b> diz onde a negociação está hoje, <b>Google Ads</b> diz quanto foi investido.</p></div>` +
+    `<div class="cards">` +
+    c("Conversas no Televendas", N(rs.length), "contatos por dia no setor", fonte("cv")) +
+    c("Receptivo", N(rec.length), "cliente ou bot começou a conversa", fonte("cv")) +
+    c("Ativo do time", N(atv.length), "atendente abriu a conversa", fonte("cv")) +
+    c("Qualificados", N(q(rs)), `${N(q(rec))} receptivo · ${N(q(atv))} ativo`, fonte("cv")) +
+    c("Com negociação", N(rs.filter((r) => r.n).length), "telefone achado no CRM", fonte("crm")) +
+    c("Ganhas hoje", N(g(rs)), `${N(g(rec))} receptivo · ${N(g(atv))} ativo`, fonte("crm")) + `</div>` +
+    `<div class="grid g2">` + funilTipo("Receptivo: o cliente procurou a Digna", rec) + funilTipo("Ativo: o time abriu a conversa", atv) + `</div>` +
+    blocoGA(rs, rec) + quemIniciou(rs, dI) + limites();
+}
+
+function funilTipo(titulo, l) {
+  const esc_ = l.filter((r) => r.r), ql = esc_.filter((r) => r.q === "qualificado"), ng = ql.filter((r) => r.n), ab = ng.filter((r) => r.st === "aberta" || r.st === "ganha"), gn = ab.filter((r) => r.st === "ganha"), gt = l.filter((r) => r.st === "ganha");
+  const f = [["Conversas", l, "cv"], ["Cliente escreveu", esc_, "cv"], ["Qualificado", ql, "cv"], ["Qualificado com negociação no CRM", ng, "crm"], ["Negociação aberta ou ganha", ab, "crm"], ["Ganha", gn, "crm"]];
+  return `<section class="box flat"><div class="bh"><h2>${titulo}</h2></div><div class="funnel">` +
+    f.map(([nome, lista, k], i) => `<div class="fst"><span><b>${nome}</b> ${fonte(k)}${i ? `<br><span class="sm mut">${PC(ratio(lista.length, f[i - 1][1].length))} da etapa anterior</span>` : ""}</span><div class="bar" style="width:${l.length ? (lista.length / l.length * 100).toFixed(1) : 0}%"></div><span class="n">${i ? drill(lista, lista.length, `${titulo}: ${nome}`) : N(lista.length)}</span></div>`).join("") +
+    `</div><p class="sm mut">Cada etapa conta só quem passou pela anterior. As etapas do CRM usam a negociação mais recente do contato, como está hoje, o que não prova que a venda veio desta conversa. Somando também quem não se qualificou: ${N(l.filter((r) => r.n).length)} com negociação e ${gt.length ? drill(gt, gt.length, titulo + ": todas as ganhas") : 0} ganhas.</p></section>`;
+}
+
+function blocoGA(rs, rec) {
+  if (!GA || !GA.ok || !GA.days) return `<section class="box"><div class="bh"><h2>Investimento em anúncios</h2>${fonte("ga")}</div><p class="mut sm">Os dados do Google Ads ainda não chegaram. Assim que a sincronização do BI principal rodar, o investimento aparece aqui.</p></section>`;
+  const de = S.de || "0000", ate = S.ate || "9999";
+  let custo = 0, cliques = 0, conv = 0; const porCamp = new Map();
+  for (const [dia, linhas] of Object.entries(GA.days)) { if (dia < de || dia > ate) continue; for (const [id, cents, , cl, cv] of linhas) { custo += cents / 100; cliques += cl; conv += cv; porCamp.set(id, (porCamp.get(id) || 0) + cents / 100); } }
+  const R$ = (v) => v == null || !isFinite(v) ? "—" : v.toLocaleString("pt-BR", {style: "currency", currency: (GA.info && GA.info.moeda) || "BRL"});
+  const anuncio = rec.filter((r) => /an[uú]ncio/i.test(r.o || "")), qrec = rec.filter((r) => r.q === "qualificado").length;
+  const c = (l, v, sub) => `<div class="card"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
+  const camps = [...porCamp].sort((a, b) => b[1] - a[1]).map(([id, v]) => `<div class="row"><span>${esc((GA.camps[id] || [id])[0])}</span><div class="track"><span style="width:${(v / Math.max(custo, 1) * 100).toFixed(1)}%;background:var(--green)"></span></div><span class="n">${R$(v)}</span></div>`).join("");
+  return `<section class="box"><div class="bh"><h2>Investimento em anúncios no período</h2><span>${fonte("ga", "cv")}</span></div>` +
+    `<div class="cards">` + c("Investido no Google Ads", R$(custo), `conta ${esc((GA.info && GA.info.conta) || "")}`) + c("Cliques", N(cliques), `${N(Math.round(conv))} conversões no Google Ads`) +
+    c("Custo por conversa receptiva", R$(rec.length ? custo / rec.length : null), `${N(rec.length)} conversas em que o cliente procurou`) + c("Custo por qualificado receptivo", R$(qrec ? custo / qrec : null), `${N(qrec)} qualificados`) +
+    c("Vieram de mensagem pronta de anúncio", N(anuncio.length), "identificados pelo texto da conversa") + `</div>` +
+    (camps ? `<div class="rows">${camps}</div>` : `<p class="mut sm">Sem investimento no período.</p>`) +
+    `<p class="sm mut">O Google Ads não diz qual conversa veio de qual clique, então o custo por conversa é uma divisão simples do investimento pelo receptivo do período. Investimento da conta do plano Digna, ligado ao funil Venda de plano.</p></section>`;
+}
+
+function limites() {
+  return `<details class="def box"><summary>O que cada fonte cobre e o que ainda falta</summary><ul class="lim">` +
+    `<li>${fonte("cv")} Só conversas que chegaram à fila do Televendas. Uma linha por contato por dia. Quem iniciou é quem escreveu primeiro no dia. Conversas que ficaram só no bot ainda não entram.</li>` +
+    `<li>${fonte("crm")} Cruzado pelo telefone (DDD e últimos 8 dígitos) com as 10 mil negociações mais recentes. Etapa, status e motivo de perda são os de hoje, da negociação mais recente do contato.</li>` +
+    `<li>${fonte("ga")} Investimento diário por campanha da conta do plano Digna. Não liga clique a conversa.</li>` +
+    `<li>${fonte("rdm")} Ainda não integrado: falta o token da API para trazer formulários, landing pages e UTMs.</li>` +
+    `<li>Anúncios do Meta: o nome da campanha não vem pelo RD Conversas. Só dá para saber que veio de anúncio pela mensagem pronta.</li></ul></details>` + definicoes();
+}
+
+function receptivo(rs) {
+  const rec = rs.filter(RECEP), t = totais(rec);
+  const dQ = porDia(rec, "q"); TIPS = {rq: [dQ, CLASSES]};
+  const comoChegou = (r) => ({"Campanha plano novo": "Respondeu campanha plano novo", "Disparo reativação": "Respondeu disparo de reativação", "Digna Pet": "Respondeu campanha Digna Pet"})[r.o] || r.o || "Sem origem identificada";
+  const o = agrupar(rec, comoChegou);
+  const c = (l, v, sub, f) => `<div class="card"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div><div>${f}</div></div>`;
+  return `<div class="head"><h1>Receptivo: quando o cliente procura a Digna</h1><p class="mut">Conversas em que o cliente (ou o bot, antes de um atendente) escreveu primeiro no dia. É aqui que a qualificação mostra o interesse de quem chega.</p></div>` +
+    `<div class="cards">` + c("Conversas", N(t.contatos), "cliente ou bot começou", fonte("cv")) + c("Primeira conversa no RD", N(t.novos), "contato criado no dia", fonte("cv")) + c("Já conversou antes", N(t.retornos), "contato já existia no RD", fonte("cv")) +
+    c("Qualificados", N(t.qualificado), PC(t.taxa) + " de quem escreveu", fonte("cv")) + c("Ganhas hoje", N(rec.filter((r) => r.st === "ganha").length), "status atual no CRM", fonte("crm")) + `</div>` +
+    `<section class="box"><div class="bh"><h2>Como o cliente chegou</h2><span>${fonte("cv")} <button class="btn pr" data-csv="origens">Baixar CSV</button></span></div>` + tabela("origens", o, [["nome", "Como chegou"], ...COLS]) +
+    `<p class="sm mut">"Respondeu campanha" quer dizer que o cliente escreveu primeiro no dia, mas a conversa tem marca de uma campanha do time. "Chegou por conta própria" é quem escreveu sem sinal de campanha ou anúncio.</p></section>` +
+    `<section class="box flat"><div class="bh"><h2>Qualificação por dia</h2>${legenda(CLASSES)}</div>${colunas(dQ, CLASSES, "rq")}</section>` + definicoes();
 }
 
 function quemIniciou(rs, dI) {
@@ -336,18 +388,18 @@ function tabela(id, linhas, cols) {
 function agrupar(rs, chave) {
   const m = new Map();
   for (const r of rs) for (const k of [].concat(chave(r))) { if (!m.has(k)) m.set(k, []); m.get(k).push(r); }
-  return [...m].map(([k, lista]) => { const t = totais(lista); return {nome: k, contatos: t.contatos, novos: t.novos, retornos: t.retornos, escreveram: t.escreveram, qualificados: t.qualificado, nao: t.nao_qualificado, revisar: t.revisar, excluidos: t.excluido, sem: t.sem_texto_cliente, taxa: t.taxa, resposta: t.resposta}; });
+  return [...m].map(([k, lista]) => { const t = totais(lista); return {nome: k, rec: lista.filter(RECEP).length, atv: lista.filter((r) => r.ini === "time").length, contatos: t.contatos, novos: t.novos, retornos: t.retornos, escreveram: t.escreveram, qualificados: t.qualificado, nao: t.nao_qualificado, revisar: t.revisar, excluidos: t.excluido, sem: t.sem_texto_cliente, taxa: t.taxa, resposta: t.resposta}; });
 }
-const COLS = [["contatos", "Contatos", N], ["novos", "Novos", N], ["retornos", "Retornos", N], ["resposta", "Responderam", PC], ["qualificados", "Qualificados", N], ["taxa", "Taxa", PC], ["nao", "Não qualif.", N], ["revisar", "Revisar", N], ["excluidos", "Excluídos", N], ["sem", "Sem texto", N]];
+const COLS = [["contatos", "Conversas", N], ["novos", "1ª conversa no RD", N], ["retornos", "Já conversou", N], ["resposta", "Escreveram", PC], ["qualificados", "Qualificados", N], ["taxa", "Taxa", PC], ["nao", "Não qualif.", N], ["revisar", "Revisar", N], ["excluidos", "Excluídos", N], ["sem", "Sem texto", N]];
 
 function atendentes(rs) {
   const g = agrupar(rs, (r) => r.a || "(só bot / sem atendente)");
   const top = [...g].sort((a, b) => b.qualificados - a.qualificados).slice(0, 12), max = Math.max(1, ...top.map((x) => x.contatos));
-  return `<div class="head"><h1>Atendentes</h1><p class="mut">Cada contato conta para o primeiro atendente da conversa. Conversas só com o bot aparecem separadas.</p></div>` +
+  return `<div class="head"><h1>Atendentes</h1><p class="mut">Cada contato conta para o primeiro atendente da conversa. Receptivo é quando o cliente escreveu primeiro; ativo, quando o atendente abriu. Use o filtro "Quem iniciou" para ver só um dos dois. Fonte: RD Conversas.</p></div>` +
     `<section class="box"><div class="bh"><h2>Quem mais qualificou</h2>${legenda(CLASSES)}</div><div class="rows">` +
     top.map((x) => `<div class="row"><span>${esc(x.nome)}</span><div class="track" style="width:${(x.contatos / max * 100).toFixed(1)}%">${CLASSES.map(([k, , c]) => { const v = {qualificado: x.qualificados, nao_qualificado: x.nao, revisar: x.revisar, excluido: x.excluidos, sem_texto_cliente: x.sem}[k]; return v ? `<span style="width:${(v / x.contatos * 100).toFixed(1)}%;background:${c}"></span>` : ""; }).join("")}</div><span class="n">${N(x.qualificados)} de ${N(x.contatos)}</span></div>`).join("") +
     `</div></section><section class="box"><div class="bh"><h2>Todos os atendentes</h2><button class="btn pr" data-csv="atendentes">Baixar CSV</button></div>` +
-    tabela("atendentes", g, [["nome", "Atendente"], ...COLS]) + `</section>`;
+    tabela("atendentes", g, [["nome", "Atendente"], ["rec", "Receptivo", N], ["atv", "Ativo", N], ...COLS]) + `</section>`;
 }
 
 function motivos(rs) {
@@ -365,10 +417,8 @@ function motivos(rs) {
 function campanhas(rs) {
   const g = agrupar(rs, (r) => r.t.length ? r.t : [SEM_TAG]);
   const o = agrupar(rs, (r) => r.o || "Sem origem identificada");
-  return `<div class="head"><h1>Origem e campanhas</h1><p class="mut">Origem provável de cada contato, pelos sinais da conversa (mensagem pronta de anúncio, resposta a disparo, contato ativo do time) e pelas tags do RD Conversas. Cada contato tem uma origem só.</p></div>` +
-    `<section class="box"><div class="bh"><h2>Resultado por origem</h2><button class="btn pr" data-csv="origens">Baixar CSV</button></div>` +
-    tabela("origens", o, [["nome", "Origem"], ...COLS]) + `</section>` +
-    `<p class="mut">Abaixo, as tags do contato no RD Conversas no dia da coleta. Um contato com várias tags aparece em cada uma, então a soma passa do total.</p>` +
+  return `<div class="head"><h1>Tags do RD Conversas</h1><p class="mut">As tags do contato no RD Conversas no dia da coleta, com receptivo e ativo juntos. Um contato com várias tags aparece em cada uma, então a soma passa do total. Para a origem do lead, veja a aba Receptivo.</p></div>` +
+
     `<section class="box"><div class="bh"><h2>Resultado por tag</h2><button class="btn pr" data-csv="campanhas">Baixar CSV</button></div>` +
     tabela("campanhas", g, [["nome", "Tag"], ...COLS]) + `</section>`;
 }
@@ -469,7 +519,7 @@ function ativo(rs) {
   const c = (l, v, s) => `<div class="card"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`;
   const dias = grupoAtivo(at, (r) => r.d).sort((a, b) => dk(a.nome) - dk(b.nome));
   const maxd = Math.max(1, ...dias.map((x) => x.enviados));
-  return `<div class="head"><h1>Conversas iniciadas pelo time</h1><p class="mut">Contatos em que o atendente abriu a conversa no dia (inclui os iniciados pelo CRM, com o aviso "Atendimento iniciado"). Respondeu é quem escreveu qualquer coisa de volta no mesmo dia. ${temCrm ? "A campanha é a da negociação mais recente do contato no RD Station CRM, cruzada pelo telefone." : "A campanha vem da tag do contato no RD Conversas (o cruzamento com o RD Station CRM ainda não está ativo)."}</p></div>` +
+  return `<div class="head"><h1>Ativo: conversas abertas pelo time</h1><p class="mut">${fonte("cv", "crm")} Contatos em que o atendente abriu a conversa no dia (inclui os iniciados pelo CRM, com o aviso "Atendimento iniciado"). Respondeu é quem escreveu qualquer coisa de volta no mesmo dia. ${temCrm ? "A campanha é a da negociação mais recente do contato no RD Station CRM, cruzada pelo telefone." : "A campanha vem da tag do contato no RD Conversas (o cruzamento com o RD Station CRM ainda não está ativo)."}</p></div>` +
     `<div class="cards">` + c("Conversas iniciadas", N(at.length), "pelo time no período") + c("Responderam", drill(at.filter((r) => r.r), resp, "Todos que responderam"), "clique para ver e abrir as negociações") +
     c("Taxa de resposta", PC(ratio(resp, at.length)), "das conversas iniciadas") + c("Qualificados", N(qual), PC(ratio(qual, at.length)) + " das iniciadas") + `</div>` +
     linhaResposta(at) +
@@ -486,8 +536,8 @@ function ativo(rs) {
 
 function definicoes() {
   return `<details class="def box"><summary>Como ler os números</summary><dl>` +
-    `<dt>Entrada</dt><dd>Contato atendido no setor Televendas do RD Conversas naquele dia. Quem foi atendido em dois dias conta nos dois.</dd>` +
-    `<dt>Contato novo</dt><dd>Criado no RD naquele dia. Retorno é quem já existia e voltou a falar.</dd>` +
+    `<dt>Conversa</dt><dd>Contato atendido no setor Televendas do RD Conversas naquele dia. Quem foi atendido em dois dias conta nos dois.</dd><dt>Receptivo e ativo</dt><dd>Receptivo: o cliente (ou o bot) escreveu primeiro no dia. Ativo: o atendente abriu a conversa, inclusive pelo CRM.</dd>` +
+    `<dt>Primeira conversa no RD</dt><dd>Contato criado no RD Conversas naquele dia, inclusive por importação de base para disparo. Já conversou antes: o contato já existia no RD.</dd>` +
     `<dt>Qualificado</dt><dd>O cliente mandou frase de campanha ou pediu valores, planos, cobertura, jazigo ou contratação.</dd>` +
     `<dt>Não qualificado</dt><dd>Escreveu, mas sem interesse: só cumprimentos ou respostas curtas.</dd>` +
     `<dt>Revisar</dt><dd>Tem sinal de interesse e de exclusão na mesma conversa. Alguém do time decide.</dd>` +
@@ -510,7 +560,7 @@ function desenhar() {
   if (S.de && S.ate) ctx.push(S.de === S.ate ? curtoIso(S.de) : `${curtoIso(S.de)} a ${curtoIso(S.ate)}`);
   if (ant) ctx.push(`comparado com ${curtoIso(p[0])} a ${curtoIso(p[1])}`);
   $("#ctx").innerHTML = ctx.map((c) => `<span class="pill">${esc(c)}</span>`).join("");
-  $("#main").innerHTML = S.tab === "atendentes" ? atendentes(rs) : S.tab === "motivos" ? motivos(rs) : S.tab === "campanhas" ? campanhas(rs) : S.tab === "ativo" ? ativo(rs) : geral(rs, ant);
+  $("#main").innerHTML = S.tab === "atendentes" ? atendentes(rs) : S.tab === "motivos" ? motivos(rs) : S.tab === "campanhas" ? campanhas(rs) : S.tab === "receptivo" ? receptivo(rs) : S.tab === "ativo" ? ativo(rs) : geral(rs, ant);
 }
 const curtoIso = (s) => s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4);
 
@@ -525,7 +575,7 @@ function csv(id) {
     a.href = URL.createObjectURL(new Blob(["\ufeff" + lin.join("\n")], {type: "text/csv"}));
     a.download = "televendas-ativo.csv"; a.click(); return;
   }
-  const g = id === "atendentes" ? agrupar(rs, (r) => r.a || "(só bot / sem atendente)") : id === "origens" ? agrupar(rs, (r) => r.o || "Sem origem identificada") : agrupar(rs, (r) => r.t.length ? r.t : [SEM_TAG]);
+  const g = id === "atendentes" ? agrupar(rs, (r) => r.a || "(só bot / sem atendente)") : id === "origens" ? agrupar(rs.filter(RECEP), (r) => r.o || "Sem origem identificada") : agrupar(rs, (r) => r.t.length ? r.t : [SEM_TAG]);
   const cols = [["nome", {atendentes: "atendente", origens: "origem"}[id] || "tag"], ...COLS];
   const lin = [cols.map((c) => c[1]).join(";")].concat(g.map((r) => cols.map(([k]) => { const v = r[k]; return typeof v === "number" && !Number.isInteger(v) ? nf1.format(v * 100) + "%" : `"${String(v ?? "").replace(/"/g, '""')}"`; }).join(";")));
   const a = document.createElement("a");
@@ -580,6 +630,7 @@ document.addEventListener("pointermove", (ev) => {
 });
 
 lerHash();
+fetch("../data/google.json", {cache: "no-store"}).then((r) => r.ok ? r.json() : null).then((j) => { GA = j; if (DADOS.length) desenhar(); }).catch(() => {});
 fetch("dados.json", {cache: "no-store"}).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((j) => {
   DADOS = j.registros || []; GERADO = j.gerado_em || ""; REGRAS = j.regras || "";
   $("#fresh").innerHTML = `<span class="dot"></span>Atualizado em ${esc(GERADO)} · ${esc(REGRAS)}`;
