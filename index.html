@@ -158,6 +158,8 @@ th.sort{cursor:pointer}
 </header>
 <main id="main"></main>
 <div id="tip" role="tooltip"></div>
+<link rel="stylesheet" href="televendas/televendas.css">
+<script src="televendas/televendas.js"></script>
 <script>
 {
 /* ================= utilidades ================= */
@@ -232,7 +234,7 @@ function manual(a,b,fs){if(vmBlock())return {n:0,meta:0,list:[],blocked:true};co
 const meta=(f,k)=>Object.assign({q:0,v:0},cfg.metas[f+'|'+k]||{});
 const orc=(m,k)=>cfg.orc[m+'|'+k]||0;
 /* ================= estado ================= */
-const TABS=[['visao-geral','Visão geral'],['funil','Funil'],['qualificacao','Qualificação'],['perdas','Perdas'],['midia','Origens e campanhas'],['meta','Meta Ads'],['google','Google Ads'],['entre-funis','Entre funis'],['detalhamento','Detalhamento'],['configuracoes','Configurações']];
+const TABS=[['visao-geral','Visão geral'],['televendas','Televendas'],['funil','Funil'],['qualificacao','Qualificação'],['perdas','Perdas'],['midia','Origens e campanhas'],['meta','Meta Ads'],['google','Google Ads'],['entre-funis','Entre funis'],['detalhamento','Detalhamento'],['configuracoes','Configurações']];
 const S={tab:'visao-geral',mode:'entrada',per:'mes',cf:null,ct:null,cmp:'ant',ccf:null,cct:null,gran:'auto',ff:null,tp:null,distP:false,drill:'leads',dq:'',dsort:{k:'c',d:-1},dpage:0,open:null,more:false,macc:new Set,mall:false,mlev:'campaign',mpc:null,mps:null,mpcn:'',mpsn:'',cfgM:ym(NOW),
  f:{marca:new Set,funil:new Set,owner:new Set,origem:new Set,camp:new Set,etapa:new Set,status:new Set,motivo:new Set,praca:new Set}};
 const FL={marca:'Marca',funil:'Funil',owner:'Responsável',origem:'Origem',camp:'Campanha',etapa:'Etapa',status:'Status',motivo:'Motivo de perda',praca:'Praça'};
@@ -406,6 +408,7 @@ function renderView(){const v=VIEWS[S.tab]||VIEWS['visao-geral'];ROS.forEach((ro
 function syncNote(){if(STATUS&&STATUS.ok===false)return `<p class="note">A última sincronização com o RD falhou${STATUS.failed_at?' em '+esc(fDT(L(STATUS.failed_at))):''}: ${esc(STATUS.message||'erro desconhecido')}. Exibindo a última carga válida, de ${esc(fDT(GEN))}.</p>`;if(NOW-GEN>3*3600e3)return `<p class="note">Os dados não são atualizados desde ${esc(fDT(GEN))}. Confira a ação "Sincronizar RD CRM" no GitHub.</p>`;return ''}
 
 const VIEWS={};
+VIEWS['televendas']=()=>{const [a,b]=range();const el=document.createElement('div');main.appendChild(el);if(!window.TV){el.innerHTML='<div class="empty">Não foi possível carregar o Televendas.</div>';return}TV.montar(el,{base:'televendas/',data:'data/',periodo:[a,b]})};
 VIEWS['visao-geral']=()=>{const [a,b]=range(),cr=crange(a,b);const k=K(a,b),c=cr?K(cr[0],cr[1],S.mode==='entrada'?Math.min(NOW,cr[1]+(NOW-b)):cr[1]):null;const ev=S.mode==='eventos';
  const mq=metaPer(a,b,'q');const pq=mq?k.qual/mq:null;
  const cards=[
@@ -692,7 +695,7 @@ VIEWS['meta']=()=>{if(!MA){main.innerHTML=head('Meta Ads ainda não sincronizado
  const bk=buckets(a,b);const g=bk.g==='hora'?null:bk;
  const ser=g?g.out.map(x=>mTot(mAgg(mRows(x.a,x.b,acc),()=>1))):[];
  const crumbs=`<div class="chips">${['campaign','adset','ad'].map(l=>`<button class="chip ${lev===l?'on':''}" data-mlev="${l}">${{campaign:'Campanhas',adset:'Conjuntos',ad:'Anúncios'}[l]}</button>`).join('')}${S.mpc?`<button class="chip" data-mclear="1">Limpar seleção ✕</button>`:''}</div>${S.mpc?`<p class="sm">Filtrando: <b>${esc(S.mpcn||'')}</b>${S.mps?' › <b>'+esc(S.mpsn||'')+'</b>':''}</p>`:''}`;
- const trow=(o,cls,lab,rid,rac)=>{const rr=rid?mReach(rac,lev,rid,a,b):null;return `<tr class="${cls||''}" ${rid&&lev!=='ad'?`data-mdrill="${esc(rid)}" data-mname="${esc(lab)}" style="cursor:pointer"`:''}><td>${esc(lab)}${rid&&acc.length>1?'<br><span class="sm mut">'+esc(mName(rac))+'</span>':''}</td><td class="n">${M(o.sp)}</td><td class="n">${N(o.im)}</td><td class="n">${rr?N(rr[0]):'—'}</td><td class="n">${rr&&rr[0]?nf1.format(rr[1]/rr[0]):'—'}</td><td class="n">${N(o.cl)}</td><td class="n">${N(o.lk)}</td><td class="n">${PC(ratio(o.cl,o.im))}</td><td class="n">${C?money(ratio(o.sp,o.cl),C):'—'}</td><td class="n">${C?money(o.im?o.sp/o.im*1000:null,C):'—'}</td><td class="n">${N(o.ld)}</td><td class="n">${C?money(ratio(o.sp,o.ld),C):'—'}</td><td class="n">${N(o.mc)}</td><td class="n">${C?money(ratio(o.sp,o.mc),C):'—'}</td></tr>`};
+ const trow=(o,cls,lab,rid,rac)=>{const rr=rid?mReach(rac,lev,rid,a,b):null;return `<tr class="${cls||''}" ${rid&&lev!=='ad'?`data-mdrill="${esc(rid)}" data-mname="${esc(lab)}" style="cursor:pointer"`:''}><td>${esc(lab)}${rid&&rac?` <a href="https://adsmanager.facebook.com/adsmanager/manage/${lev==='ad'?'ads':lev==='adset'?'adsets':'campaigns'}?act=${encodeURIComponent(rac)}&selected_${lev==='ad'?'ad':lev==='adset'?'adset':'campaign'}_ids=${encodeURIComponent(rid)}" target="_blank" rel="noopener" title="Abrir no Gerenciador de Anúncios" onclick="event.stopPropagation()">↗</a>`:''}${rid&&acc.length>1?'<br><span class="sm mut">'+esc(mName(rac))+'</span>':''}</td><td class="n">${M(o.sp)}</td><td class="n">${N(o.im)}</td><td class="n">${rr?N(rr[0]):'—'}</td><td class="n">${rr&&rr[0]?nf1.format(rr[1]/rr[0]):'—'}</td><td class="n">${N(o.cl)}</td><td class="n">${N(o.lk)}</td><td class="n">${PC(ratio(o.cl,o.im))}</td><td class="n">${C?money(ratio(o.sp,o.cl),C):'—'}</td><td class="n">${C?money(o.im?o.sp/o.im*1000:null,C):'—'}</td><td class="n">${N(o.ld)}</td><td class="n">${C?money(ratio(o.sp,o.ld),C):'—'}</td><td class="n">${N(o.mc)}</td><td class="n">${C?money(ratio(o.sp,o.mc),C):'—'}</td></tr>`};
  const thead=`<thead><tr><th>Nome</th><th class="n">Investimento</th><th class="n">Impressões</th><th class="n">Alcance</th><th class="n">Frequência</th><th class="n">Cliques</th><th class="n">Cliques no link</th><th class="n">CTR</th><th class="n">CPC</th><th class="n">CPM</th><th class="n">Leads Meta</th><th class="n">Custo por lead</th><th class="n">Conversas</th><th class="n">Custo por conversa</th></tr></thead>`;
  const lab=o=>lev==='campaign'?o.h.cn:lev==='adset'?o.h.sn+' · '+o.h.cn:o.h.an+' · '+o.h.sn;
  // Meta × RD
