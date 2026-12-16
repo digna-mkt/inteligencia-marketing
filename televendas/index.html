@@ -58,6 +58,7 @@ input[type=checkbox]{accent-color:var(--blue);width:17px;height:17px;margin-top:
 main{padding:18px max(3vw,14px) 48px;max-width:1440px;margin:0 auto}
 .head{margin-bottom:16px}
 .src{display:inline-flex;gap:4px;flex-wrap:wrap}.src i{font-style:normal;font-size:11.5px;font-weight:700;border-radius:6px;padding:1px 7px;white-space:nowrap}.src .cv{background:#e3f1fb;color:#0d5d88}.src .crm{background:#fdeedd;color:#8a4b08}.src .ga{background:#e6f4ea;color:#1e6b34}.src .rdm{background:#efe7fb;color:#5b2d9a}
+.src .meta{background:#e8ecfb;color:#2c3f9c}
 .lim{font-size:13.5px}.lim li{margin:4px 0}
 .note{background:var(--warn);color:var(--warnink);border-radius:10px;padding:9px 13px;font-size:13.5px;margin:0 0 14px}
 .grid{display:grid;gap:14px}
@@ -132,6 +133,7 @@ details.def dd{margin:0;color:var(--mut)}
     <a href="#receptivo" data-tab="receptivo">Receptivo (cliente procurou)</a>
     <a href="#ativo" data-tab="ativo">Ativo do time</a>
     <a href="#gads" data-tab="gads">Google Ads</a>
+    <a href="#meta" data-tab="meta">Meta Ads</a>
     <a href="#atendentes" data-tab="atendentes">Atendentes</a>
     <a href="#motivos" data-tab="motivos">Motivos da qualificação</a>
     <a href="#campanhas" data-tab="campanhas">Tags do RD Conversas</a>
@@ -158,10 +160,10 @@ const CLASSES = [
 ];
 const CL = Object.fromEntries(CLASSES.map(([k, l, c]) => [k, {l, c}]));
 const ENTRADAS = [["contato novo", "Primeira conversa no RD", "var(--blue)"], ["retorno", "Já conversou antes", "var(--navy)"]];
-const FONTE = {cv: "RD Conversas", crm: "RD Station CRM", ga: "Google Ads", rdm: "RD Marketing"};
+const FONTE = {cv: "RD Conversas", crm: "RD Station CRM", ga: "Google Ads", meta: "Meta Ads", rdm: "RD Marketing"};
 const fonte = (...ks) => `<span class="src">${ks.map((k) => `<i class="${k}">${FONTE[k]}</i>`).join("")}</span>`;
 const RECEP = (r) => r.ini === "cliente" || r.ini === "bot";
-let GA = null;
+let GA = null, MA = null;
 const INICIO = [["time", "Iniciada pelo time", "var(--blue)"], ["cliente", "Iniciada pelo cliente", "var(--green)"], ["bot", "Chegou pelo bot", "var(--amber)"]];
 const INI_ROT = Object.fromEntries(INICIO.map(([k, l]) => [k, l])), SEM_INI = "(sem informação)";
 const SEM_FONTE = "(sem fonte no CRM)";
@@ -173,11 +175,11 @@ const dk = (d) => +iso(d).replace(/-/g, "");
 const curto = (d) => d.slice(0, 5);
 
 let DADOS = [], GERADO = "", REGRAS = "";
-const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), f: new Set(), c: new Set(), i: new Set(), o: new Set(), open: null, sort: {atendentes: ["qualificados", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativoet: ["enviados", -1], ativoneg: ["dk", -1], ativofunil: ["ord", 1], gads: ["custo", -1], gadsd: ["dia", -1], fontes: ["contatos", -1], inicio: ["contatos", -1], drill: ["dk", -1]}, funil: ""};
+const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), f: new Set(), c: new Set(), i: new Set(), o: new Set(), open: null, sort: {atendentes: ["qualificados", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativoet: ["enviados", -1], ativoneg: ["dk", -1], ativofunil: ["ord", 1], gads: ["custo", -1], gadsd: ["dia", -1], meta: ["custo", -1], metad: ["dia", -1], fontes: ["contatos", -1], inicio: ["contatos", -1], drill: ["dk", -1]}, funil: ""};
 
 function lerHash() {
   const t = (location.hash || "#geral").slice(1);
-  S.tab = ["geral", "receptivo", "gads", "atendentes", "motivos", "campanhas", "ativo"].includes(t) ? t : "geral";
+  S.tab = ["geral", "receptivo", "gads", "meta", "atendentes", "motivos", "campanhas", "ativo"].includes(t) ? t : "geral";
 }
 
 function opcoes() {
@@ -250,7 +252,24 @@ function desenharFiltros() {
     `<select class="sel" id="per" aria-label="Período"><option value="">Período</option><option value="ontem">Último dia</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="mes">Este mês</option><option value="tudo">Tudo</option></select>` +
     `<span class="dates"><input type="date" class="datei" id="de" aria-label="De" min="${min}" max="${max}" value="${S.de}"> <span class="mut">a</span> <input type="date" class="datei" id="ate" aria-label="Até" min="${min}" max="${max}" value="${S.ate}"></span>` +
     msBotao("e", "Histórico no RD", "Todos") + msBotao("q", "Qualificação", "Todas") + msBotao("i", "Quem iniciou", "Todos") + msBotao("a", "Atendente", "Todos") + msBotao("t", "Tag", "Todas") + (DADOS.some((r) => r.fu) ? msBotao("f", "Funil (CRM)", "Todos") + msBotao("c", "Campanha (CRM)", "Todas") + (DADOS.some((r) => r.fo) ? msBotao("o", "Fonte (CRM)", "Todas") : "") : "") +
-    `<button class="lnk" id="clear">Limpar filtros</button>`;
+    `<button class="lnk" id="clear">Limpar filtros</button><button class="lnk" id="salvarf">Salvar filtro</button>` +
+    (SALVOS().length ? `<select class="sel" id="salvos" aria-label="Filtros salvos"><option value="">Filtros salvos</option>${SALVOS().map((x, i) => `<option value="${i}">${esc(x.nome)}</option>`).join("")}<option value="-">Apagar um filtro salvo…</option></select>` : "");
+}
+const CHAVES = ["e", "q", "a", "t", "f", "c", "i", "o"];
+function SALVOS() { try { return JSON.parse(localStorage.getItem("bi-televendas-filtros") || "[]"); } catch (e) { return []; } }
+function gravarSalvos(l) { try { localStorage.setItem("bi-televendas-filtros", JSON.stringify(l)); return true; } catch (e) { return false; } }
+function salvarFiltro() {
+  const nome = (prompt("Nome do filtro:") || "").trim(); if (!nome) return;
+  const f = {nome, tab: S.tab, de: S.de, ate: S.ate}; for (const k of CHAVES) f[k] = [...S[k]];
+  const l = SALVOS().filter((x) => x.nome !== nome); l.push(f);
+  if (!gravarSalvos(l)) alert("O navegador não deixou salvar (modo anônimo ou dados bloqueados).");
+  desenharFiltros();
+}
+function aplicarSalvo(f) {
+  for (const k of CHAVES) S[k] = new Set(f[k] || []);
+  S.de = f.de || ""; S.ate = f.ate || "";
+  if (f.tab && f.tab !== S.tab) { location.hash = f.tab; return; }
+  desenhar();
 }
 function aplicarPeriodo(p) {
   const dias = [...new Set(DADOS.map((r) => r.d))].map(iso).sort();
@@ -340,13 +359,13 @@ function blocoGA(rs, rec) {
   const anuncio = rec.filter((r) => /an[uú]ncio/i.test(r.o || "")), qrec = rec.filter((r) => r.q === "qualificado").length;
   const c = (l, v, sub) => `<div class="card"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
   const camps = [...porCamp].sort((a, b) => b[1] - a[1]).map(([id, v]) => `<div class="row"><span>${esc((GA.camps[id] || [id])[0])}</span><div class="track"><span style="width:${(v / Math.max(custo, 1) * 100).toFixed(1)}%;background:var(--green)"></span></div><span class="n">${R$(v)}</span></div>`).join("");
-  return `<section class="box"><div class="bh"><h2>Investimento em anúncios no período</h2><span>${fonte("ga", "cv")}</span></div>` +
-    `<div class="cards">` + c("Investido no Google Ads", R$(custo), `conta ${esc((GA.info && GA.info.conta) || "")}`) + c("Cliques", N(cliques), `${N(Math.round(conv))} conversões no Google Ads`) +
+  return `<section class="box"><div class="bh"><h2>Investimento em anúncios no período</h2><span>${fonte("ga", "meta", "cv")}</span></div>` +
+    `<div class="cards">` + (() => { const m = metaAgg().T.custo; return c("Investido em anúncios", R$(custo + m), `Google ${R$(custo)} · Meta ${R$(m)}`) + c("Custo total por qualificado receptivo", R$(qrec ? (custo + m) / qrec : null), "Google + Meta"); })() + c("Investido no Google Ads", R$(custo), `conta ${esc((GA.info && GA.info.conta) || "")}`) + c("Cliques", N(cliques), `${N(Math.round(conv))} conversões no Google Ads`) +
     c("Custo por conversa receptiva", R$(rec.length ? custo / rec.length : null), `${N(rec.length)} conversas em que o cliente procurou`) + c("Custo por qualificado receptivo", R$(qrec ? custo / qrec : null), `${N(qrec)} qualificados`) +
     c("Vieram de mensagem pronta de anúncio", N(anuncio.length), "identificados pelo texto da conversa") +
     (rs.some((r) => r.fo) ? (() => { const gg = rs.filter((r) => /google/i.test(r.fo || "")), gq = gg.filter((r) => r.q === "qualificado").length; return c("Leads com fonte Google no CRM", N(gg.length), `${N(gq)} qualificados · ${R$(gg.length ? custo / gg.length : null)} por lead`); })() : "") + `</div>` +
     (camps ? `<div class="rows">${camps}</div>` : `<p class="mut sm">Sem investimento no período.</p>`) +
-    `<p class="sm mut">Investimento da conta do plano Digna (funil Venda de plano). Impressões, cliques, conversões e o detalhe por campanha e por dia estão na aba <a href="#gads">Google Ads</a>.</p></section>`;
+    `<p class="sm mut">Investimento da conta do plano Digna (funil Venda de plano). O detalhe por campanha e por dia está nas abas <a href="#gads">Google Ads</a> e <a href="#meta">Meta Ads</a>.</p></section>`;
 }
 
 function gads(rs) {
@@ -382,6 +401,51 @@ function gads(rs) {
     dias.map((x) => `<div class="dcol" title="${esc(`${x.d.slice(8)}/${x.d.slice(5, 7)}: ${R$(x.custo)} · ${N(x.impr)} impressões · ${N(x.cliques)} cliques · ${nf0(x.conv)} conversões`)}"><span class="t">${Math.round(x.custo)}</span><div class="dstack" style="height:${(x.custo / max * 100).toFixed(1)}%"><span style="height:100%;background:var(--green)"></span></div><span class="x">${x.d.slice(8)}/${x.d.slice(5, 7)}</span></div>`).join("") + `</div></section>` +
     `<section class="box"><div class="bh"><h2>Por campanha</h2></div>` + tabela("gads", camps, [["nome", "Campanha"], ["tipo", "Tipo"], ["status", "Status hoje", (v) => STAT[v] || esc(v)], ["custo", "Investido", R$], ["impr", "Impressões", N], ["cliques", "Cliques", N], ["ctr", "CTR", PC], ["cpc", "CPC", R$], ["conv", "Conversões", nf0], ["cpa", "Custo por conversão", R$]]) + `</section>` +
     `<section class="box"><div class="bh"><h2>Por dia</h2></div>` + tabela("gadsd", dias.reverse().map((x) => Object.assign(x, {dia: x.d})), [["dia", "Dia", (v) => `${v.slice(8)}/${v.slice(5, 7)}/${v.slice(0, 4)}`], ["custo", "Investido", R$], ["impr", "Impressões", N], ["cliques", "Cliques", N], ["ctr", "CTR", PC], ["cpc", "CPC", R$], ["conv", "Conversões", nf0], ["cpa", "Custo por conversão", R$]]) + `</section>`;
+}
+
+// Meta: só as contas do plano Digna (funil Venda de plano)
+function metaContas() { return MA && MA.accounts ? Object.values(MA.accounts).filter((a) => /plano digna/i.test((a.info && a.info.name) || "") && a.days && Object.keys(a.days).length) : []; }
+function metaAgg() {
+  const de = S.de || "0000", ate = S.ate || "9999", z = () => ({custo: 0, impr: 0, cliques: 0, link: 0, leads: 0, conversas: 0});
+  const T = z(), porCamp = new Map(), porDiaM = new Map(), contas = metaContas();
+  for (const a of contas) {
+    const nm = a.names || {c: {}, s: {}, a: {}};
+    for (const [dia, linhas] of Object.entries(a.days)) {
+      if (dia < de || dia > ate) continue;
+      for (const [ad, cents, impr, , cl, lk, ac] of linhas) {
+        const conj = (nm.a[ad] || [])[1], camp = (nm.s[conj] || [])[1], nome = nm.c[camp] || "(campanha sem nome)";
+        const v = {custo: cents / 100, impr, cliques: cl, link: lk, leads: (ac && (ac.ld || ac.pl || ac.wl || ac.lg)) || 0, conversas: (ac && ac.mc) || 0};
+        const cp = porCamp.get(nome) || Object.assign(z(), {conta: a.info.name}), dd = porDiaM.get(dia) || z();
+        for (const k in v) { T[k] += v[k]; cp[k] += v[k]; dd[k] += v[k]; }
+        porCamp.set(nome, cp); porDiaM.set(dia, dd);
+      }
+    }
+  }
+  return {T, porCamp, porDiaM, contas};
+}
+
+function metaAds(rs) {
+  const {T, porCamp, porDiaM, contas} = metaAgg();
+  if (!contas.length) return `<div class="head"><h1>Meta Ads</h1></div><div class="note">Os dados do Meta das contas do plano Digna ainda não chegaram.</div>`;
+  const R$ = (v) => v == null || !isFinite(v) ? "—" : v.toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
+  const deriv = (x) => Object.assign(x, {ctr: ratio(x.cliques, x.impr), cpc: x.link ? x.custo / x.link : null, cpl: x.leads ? x.custo / x.leads : null, cpm: x.impr ? x.custo / x.impr * 1000 : null});
+  deriv(T);
+  const camps = [...porCamp].map(([nome, x]) => deriv(Object.assign({nome}, x)));
+  const dias = [...porDiaM].sort((a, b) => a[0].localeCompare(b[0])).map(([d, x]) => deriv(Object.assign({d, dia: d}, x)));
+  const rec = rs.filter(RECEP), qrec = rec.filter((r) => r.q === "qualificado").length, fb = rs.filter((r) => /facebook|instagram|meta/i.test(r.fo || ""));
+  const c = (l, v, sub) => `<div class="card"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
+  const max = Math.max(1, ...dias.map((x) => x.custo));
+  const cols = [["custo", "Investido", R$], ["impr", "Impressões", N], ["link", "Cliques no link", N], ["ctr", "CTR", PC], ["cpc", "Custo por clique", R$], ["leads", "Leads", N], ["cpl", "Custo por lead", R$], ["conversas", "Conversas iniciadas", N]];
+  return `<div class="head"><h1>Meta Ads</h1><p class="mut">${fonte("meta")} Tudo o que as contas ${contas.map((a) => esc(a.info.name)).join(" e ")} gastaram e entregaram no período filtrado (funil Venda de plano). Os filtros de atendente, funil e qualificação não mudam estes números, só o período.</p></div>` +
+    `<div class="cards">` + c("Investido", R$(T.custo), `${N(dias.length)} dias com veiculação`) + c("Impressões", N(T.impr), `CPM ${R$(T.cpm)}`) + c("Cliques no link", N(T.link), `CTR ${PC(T.ctr)} · ${R$(T.cpc)} por clique`) +
+    c("Leads no Meta", N(T.leads), `${R$(T.cpl)} por lead`) + c("Conversas iniciadas", N(T.conversas), "mensagens pelo anúncio") + `</div>` +
+    `<section class="box"><div class="bh"><h2>Resultado no Televendas</h2>${fonte("meta", "cv", "crm")}</div><div class="cards">` +
+    c("Contatos com fonte Facebook no CRM", N(fb.length), `${N(fb.filter((r) => r.q === "qualificado").length)} qualificados · ${R$(fb.length ? T.custo / fb.length : null)} por contato`) +
+    c("Qualificados receptivos", N(qrec), `${R$(qrec ? T.custo / qrec : null)} de investimento Meta por qualificado`) + `</div></section>` +
+    `<section class="box"><div class="bh"><h2>Investimento por dia</h2><span class="sm mut">passe o mouse para ver os detalhes</span></div><div class="days" role="img" aria-label="Investimento Meta por dia">` +
+    dias.map((x) => `<div class="dcol" title="${esc(`${x.d.slice(8)}/${x.d.slice(5, 7)}: ${R$(x.custo)} · ${N(x.impr)} impressões · ${N(x.link)} cliques no link · ${N(x.leads)} leads`)}"><span class="t">${Math.round(x.custo)}</span><div class="dstack" style="height:${(x.custo / max * 100).toFixed(1)}%"><span style="height:100%;background:#4a5fd0"></span></div><span class="x">${x.d.slice(8)}/${x.d.slice(5, 7)}</span></div>`).join("") + `</div></section>` +
+    `<section class="box"><div class="bh"><h2>Por campanha</h2></div>` + tabela("meta", camps, [["nome", "Campanha"], ["conta", "Conta"], ...cols]) + `</section>` +
+    `<section class="box"><div class="bh"><h2>Por dia</h2></div>` + tabela("metad", dias, [["dia", "Dia", (v) => `${v.slice(8)}/${v.slice(5, 7)}/${v.slice(0, 4)}`], ...cols]) + `</section>`;
 }
 
 function limites() {
@@ -602,7 +666,7 @@ function desenhar() {
   if (S.de && S.ate) ctx.push(S.de === S.ate ? curtoIso(S.de) : `${curtoIso(S.de)} a ${curtoIso(S.ate)}`);
   if (ant) ctx.push(`comparado com ${curtoIso(p[0])} a ${curtoIso(p[1])}`);
   $("#ctx").innerHTML = ctx.map((c) => `<span class="pill">${esc(c)}</span>`).join("");
-  $("#main").innerHTML = S.tab === "atendentes" ? atendentes(rs) : S.tab === "motivos" ? motivos(rs) : S.tab === "campanhas" ? campanhas(rs) : S.tab === "receptivo" ? receptivo(rs) : S.tab === "gads" ? gads(rs) : S.tab === "ativo" ? ativo(rs) : geral(rs, ant);
+  $("#main").innerHTML = S.tab === "atendentes" ? atendentes(rs) : S.tab === "motivos" ? motivos(rs) : S.tab === "campanhas" ? campanhas(rs) : S.tab === "receptivo" ? receptivo(rs) : S.tab === "gads" ? gads(rs) : S.tab === "meta" ? metaAds(rs) : S.tab === "ativo" ? ativo(rs) : geral(rs, ant);
 }
 const curtoIso = (s) => s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4);
 
@@ -635,11 +699,12 @@ document.addEventListener("click", (ev) => {
     else urls.forEach((u) => window.open(u, "_blank", "noopener"));
     return;
   }
-  const el = ev.target.closest("[data-ms],[data-all],[data-none],#clear,[data-sort],[data-csv]");
+  const el = ev.target.closest("[data-ms],[data-all],[data-none],#clear,#salvarf,[data-sort],[data-csv]");
   if (!el) { if (S.open && !ev.target.closest(".pop")) { S.open = null; desenharFiltros(); } return; }
   if (el.dataset.ms) { S.open = S.open === el.dataset.ms ? null : el.dataset.ms; desenharFiltros(); return; }
   if (el.dataset.all) { const k = el.dataset.all; opcoes()[k].forEach(([v]) => S[k].add(v)); desenhar(); return; }
   if (el.dataset.none) { S[el.dataset.none].clear(); desenhar(); return; }
+  if (el.id === "salvarf") { salvarFiltro(); return; }
   if (el.id === "clear") { for (const k of ["e", "q", "a", "t", "f", "c", "i", "o"]) S[k].clear(); aplicarPeriodo("tudo"); S.open = null; desenhar(); return; }
   if (el.dataset.sort) { const [id, k] = el.dataset.sort.split("|"); const s = S.sort[id]; S.sort[id] = s[0] === k ? [k, -s[1]] : [k, k === "nome" ? 1 : -1]; if (id === "drill") abrirDrill($("#drill").dataset.i); else desenhar(); return; }
   if (el.dataset.csv) csv(el.dataset.csv);
@@ -648,6 +713,11 @@ document.addEventListener("change", (ev) => {
   const t = ev.target;
   if (t.matches("[data-dfe],[data-dfs],[data-dfq]")) { const i = $("#drill").dataset.i; DRILL[+i][t.matches("[data-dfe]") ? "fe" : t.matches("[data-dfs]") ? "fs" : "fq"] = t.value; abrirDrill(i); return; }
   if (t.dataset.mv) { const k = t.dataset.mv; t.checked ? S[k].add(t.value) : S[k].delete(t.value); const aberto = S.open; desenhar(); S.open = aberto; desenharFiltros(); return; }
+  if (t.id === "salvos" && t.value) {
+    const l = SALVOS();
+    if (t.value === "-") { const nome = prompt("Nome do filtro a apagar:\n" + l.map((x) => x.nome).join("\n")); if (nome) gravarSalvos(l.filter((x) => x.nome !== nome.trim())); desenharFiltros(); return; }
+    const f = l[+t.value]; if (f) aplicarSalvo(f); return;
+  }
   if (t.id === "per" && t.value) { aplicarPeriodo(t.value); desenhar(); return; }
   if (t.id === "de" || t.id === "ate") { S[t.id] = t.value; if (S.de && S.ate && S.de > S.ate) [S.de, S.ate] = [S.ate, S.de]; desenhar(); }
 });
@@ -672,9 +742,10 @@ document.addEventListener("pointermove", (ev) => {
 });
 
 lerHash();
+fetch("../data/meta.json", {cache: "no-store"}).then((r) => r.ok ? r.json() : null).then((j) => { MA = j; if (DADOS.length) desenhar(); }).catch(() => {});
 fetch("../data/google.json", {cache: "no-store"}).then((r) => r.ok ? r.json() : null).then((j) => { GA = j; if (DADOS.length) desenhar(); }).catch(() => {});
 fetch("dados.json", {cache: "no-store"}).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((j) => {
-  DADOS = j.registros || []; GERADO = j.gerado_em || ""; REGRAS = j.regras || "";
+  DADOS = (j.registros || []).filter((r) => !/^SDR - Parque da Paz$/i.test(r.fu || "")); // funil fora do escopo do Televendas GERADO = j.gerado_em || ""; REGRAS = j.regras || "";
   $("#fresh").innerHTML = `<span class="dot"></span>Atualizado em ${esc(GERADO)} · ${esc(REGRAS)}`;
   aplicarPeriodo("tudo");
   desenhar();
