@@ -423,7 +423,7 @@ const TIPK={leads:'Negócios criados no RD Station CRM no período, em todos os 
  qual:'Fonte: RD Station CRM. Negócios que chegaram à etapa de qualificação de cada funil (marco configurado em Configurações).',
  tvq:'Fonte: RD Conversas. Conversas do Televendas em que o cliente pediu valor, plano, cobertura ou contratação, pela regra de qualificação automática (com revisão manual quando houver). Clique para abrir o Televendas.',
  tq:'Qualificados no CRM ÷ negócios criados.',and:'Negócios ainda abertos no CRM.',vend:'Negócios ganhos nos funis de venda do CRM, mais as vendas lançadas fora do CRM.',tv:'Negócios ganhos ÷ negócios criados.',perd:'Negócios perdidos no CRM.',
- inv:'Fonte: Meta Ads e Google Ads. Valor investido no período.',cpl:'Investimento ÷ negócios de mídia paga.',cpq:'Investimento ÷ qualificados de mídia paga.',cmv:'Investimento ÷ vendas de mídia paga.'};
+ inv:'Fonte: Meta Ads e Google Ads. Valor investido no período.',cpl:'Investimento ÷ negócios de mídia paga.',cpq:'Investimento ÷ qualificados de mídia paga.',cmv:'Investimento em Meta + Google ÷ vendas atribuídas ao marketing digital. Toda venda de plano novo (ganha no funil Venda de plano) conta como digital.'};
 VIEWS['televendas']=()=>{const [a,b]=range();const el=document.createElement('div');main.appendChild(el);if(!window.TV){el.innerHTML='<div class="empty">Não foi possível carregar o Televendas.</div>';return}TV.montar(el,{base:'televendas/',data:'data/',periodo:[a,b]})};
 VIEWS['visao-geral']=()=>{if(window.TV&&!TV.pronto())TV.preparar({base:'televendas/',data:'data/'}).then(()=>{if(S.tab==='visao-geral')renderView()});const [a,b]=range(),cr=crange(a,b);const k=K(a,b),c=cr?K(cr[0],cr[1],S.mode==='entrada'?Math.min(NOW,cr[1]+(NOW-b)):cr[1]):null;const ev=S.mode==='eventos';
  const mq=metaPer(a,b,'q');const pq=mq?k.qual/mq:null;
@@ -440,7 +440,7 @@ VIEWS['visao-geral']=()=>{if(window.TV&&!TV.pronto())TV.preparar({base:'televend
   ['inv','Investimento em mídia',R(k.inv),k.inv==null?(k.why||''):(GA?'Meta '+RT(k.invM)+' + Google '+RT(k.invG):'Meta Ads · Google pendente'),k.inv,c&&c.inv,0,RT],
   ['cpl','CPL',R(k.cpl),N(k.lmo.length)+' negócios de mídia paga',k.cpl,c&&c.cpl,1,RT],
   ['cpq','Custo por qualificado',R(k.cpq),N(k.qmo.length)+' qualificados de mídia paga',k.cpq,c&&c.cpq,1,RT],
-  ['cmv','Custo de mídia por venda',R(k.cmv),N(k.wmoT)+' vendas de mídia paga'+(k.wmoT>k.wmo.length?' (inclui fora do RD)':''),k.cmv,c&&c.cmv,1,RT]];
+  ['cmv','Custo de mídia por venda',R(k.cmv),N(k.wmoT)+' vendas atribuídas ao marketing digital'+(k.wmoT>k.wmo.length?' (inclui fora do RD)':''),k.cmv,c&&c.cmv,1,RT]];
  const bk=buckets(a,b);const sel=SEL();
  const ser=bk.out.map(x=>{const ent=sel.filter(d=>d.c>=x.a&&d.c<x.b);if(ev)return [ent.length,sel.filter(d=>d.qa!=null&&d.qa>=x.a&&d.qa<x.b).length,sel.filter(d=>d.st==='won'&&d.ca>=x.a&&d.ca<x.b).length+(bk.g==='hora'?0:manual(x.a,x.b).n)];return [ent.length,ent.filter(d=>d.qa!=null).length,ent.filter(d=>d.st==='won').length]});
  const cpqTxt=k.cpq!=null?`Custo por qualificado de ${R(k.cpq)}.`:'';
@@ -746,7 +746,9 @@ let GA=null;
 const G_ORIG=/busca paga \| google|google ads|adwords|\bgoogle\b/i;
 const isGoogleO=o=>G_ORIG.test(o||'');
 const isPaidO=o=>isMetaO(o)||(!!GA&&isGoogleO(o));
-const salePaid=d=>d.nc?(d.nc==='m'||d.nc==='g'||d.nc==='p'):isPaidO(d.o);
+// Regra do comercial: toda venda de plano novo (ganha no funil Venda de plano) é atribuída ao marketing digital.
+const saleDigital=d=>/venda de plano/i.test((FI[d.cf]&&(FI[d.cf].name||FI[d.cf].n))||'');
+const salePaid=d=>saleDigital(d)||(d.nc?(d.nc==='m'||d.nc==='g'||d.nc==='p'):isPaidO(d.o));
 const gFun=()=>{const v=cfg.gfunil;const f=v!=null&&v!==undefined?v:((FUN.find(x=>/^venda de plano$/i.test(x.n))||{}).id||'');return f&&FI[f]?f:''};
 let GSTAT=null;
 function gStats(){if(GSTAT)return GSTAT;GSTAT={};for(const rows of Object.values(GA.days))for(const x of rows){const o=GSTAT[x[0]]||(GSTAT[x[0]]={cv:0});o.cv+=x[4]}return GSTAT}
