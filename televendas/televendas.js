@@ -222,14 +222,14 @@ function blocoGA(rs, rec) {
     `<div class="cards">` + (() => { const m = metaAgg(), mc = m.T.custo, v = vendasDigitais(rs), vg = vendasDigitais(rs, "google"), vm = vendasDigitais(rs, "meta");
       return c("Investido em anúncios", R$(custo + mc), `Google ${R$(custo)} · Meta ${R$(mc)}`) + c("Investido no Google Ads", R$(custo), `conta ${esc((GA.info && GA.info.conta) || "")}`) +
         c("Investido no Meta Ads", R$(mc), m.contas.map((a) => esc(a.info.name)).join(", ") || "sem dados") +
-        c("Vendas de plano novo do digital", v.length ? drill(v, v.length, "Vendas de plano novo atribuídas ao digital") : "0", `${N(vg.length)} Google · ${N(vm.length)} Meta`) +
-        c("Custo por venda", R$(v.length ? (custo + mc) / v.length : null), `Google ${R$(vg.length ? custo / vg.length : null)} · Meta ${R$(vm.length ? mc / vm.length : null)}`) +
+        c("Vendas de plano novo", v.length ? drill(v, v.length, "Vendas de plano novo (atribuídas ao digital)") : "0", "ganhas no CRM no período, funil Venda de plano") +
+        c("Custo por venda", R$(v.length ? (custo + mc) / v.length : null), "investimento Google + Meta ÷ vendas de plano novo") +
         c("Custo total por qualificado receptivo", R$(qrec ? (custo + mc) / qrec : null), "Google + Meta"); })() + c("Cliques", N(cliques), `${N(Math.round(conv))} conversões no Google Ads`) +
     c("Custo por conversa receptiva", R$(rec.length ? custo / rec.length : null), `${N(rec.length)} conversas em que o cliente procurou`) + c("Custo por qualificado receptivo", R$(qrec ? custo / qrec : null), `${N(qrec)} qualificados`) +
     c("Vieram de mensagem pronta de anúncio", N(anuncio.length), "identificados pelo texto da conversa") +
     (rs.some((r) => r.fo) ? (() => { const gg = rs.filter((r) => /google/i.test(r.fo || "")), gq = gg.filter((r) => r.q === "qualificado").length; return c("Leads com fonte Google no CRM", N(gg.length), `${N(gq)} qualificados · ${R$(gg.length ? custo / gg.length : null)} por lead`); })() : "") + `</div>` +
     (camps ? `<div class="rows">${camps}</div>` : `<p class="mut sm">Sem investimento no período.</p>`) +
-    `<p class="sm mut">Investimento das contas do plano Digna (funil Venda de plano). Venda do digital: negociação ganha no funil Venda de plano cuja fonte no CRM é Google, Facebook ou outra fonte digital, pela data de fechamento no CRM, contando todas as negociações ganhas do período (não só as que passaram pelo Televendas). O detalhe por campanha e por dia está nas abas <a href="${OPT.solo ? "#" : "#google"}" ${OPT.solo ? `data-tab="gads"` : ""}>Google Ads</a> e <a href="${OPT.solo ? "#" : "#meta"}" ${OPT.solo ? `data-tab="meta"` : ""}>Meta Ads</a>.</p></section>`;
+    `<p class="sm mut">Investimento das contas do plano Digna (funil Venda de plano). Venda de plano novo: toda negociação ganha no funil Venda de plano, pela data de fechamento no CRM. Todas são atribuídas ao digital, como os leads qualificados do Televendas. O detalhe por campanha e por dia está nas abas <a href="${OPT.solo ? "#" : "#google"}" ${OPT.solo ? `data-tab="gads"` : ""}>Google Ads</a> e <a href="${OPT.solo ? "#" : "#meta"}" ${OPT.solo ? `data-tab="meta"` : ""}>Meta Ads</a>.</p></section>`;
 }
 
 function gads(rs) {
@@ -273,7 +273,8 @@ const DIGITAL = {google: /google/i, meta: /facebook|instagram|meta/i, outros: /b
 function vendasDigitais(rs, canal) {
   const re = canal ? DIGITAL[canal] : null, vistos = new Map();
   if (VENDAS.length) { const de = S.de || "0000", ate = S.ate || "9999"; rs = VENDAS.filter((v) => v.iso >= de && v.iso <= ate); }
-  for (const r of rs) if (r.st === "ganha" && /venda de plano/i.test(r.fu || "") && r.n && r.fo && (re ? re.test(r.fo) : Object.values(DIGITAL).some((x) => x.test(r.fo)))) vistos.set(r.n, r);
+  // Regra do Televendas: toda venda de plano novo (ganha no funil Venda de plano) é atribuída ao digital.
+  for (const r of rs) if (r.st === "ganha" && /venda de plano/i.test(r.fu || "") && r.n && (!re || re.test(r.fo || ""))) vistos.set(r.n, r);
   return [...vistos.values()];
 }
 const R$ = (v) => v == null || !isFinite(v) ? "—" : v.toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
