@@ -154,6 +154,8 @@ const CLASSES = [
 ];
 const CL = Object.fromEntries(CLASSES.map(([k, l, c]) => [k, {l, c}]));
 const ENTRADAS = [["contato novo", "Contato novo", "var(--blue)"], ["retorno", "Retorno", "var(--navy)"]];
+const INICIO = [["time", "Iniciada pelo time", "var(--blue)"], ["cliente", "Iniciada pelo cliente", "var(--green)"], ["bot", "Chegou pelo bot", "var(--amber)"]];
+const INI_ROT = Object.fromEntries(INICIO.map(([k, l]) => [k, l])), SEM_INI = "(sem informação)";
 const SEM_TAG = "(sem tag)", SEM_FUNIL = "(sem negociação no CRM)", SEM_CAMP = "(sem campanha no CRM)";
 
 // "27/11/2026" -> número ordenável e Date
@@ -162,7 +164,7 @@ const dk = (d) => +iso(d).replace(/-/g, "");
 const curto = (d) => d.slice(0, 5);
 
 let DADOS = [], GERADO = "", REGRAS = "";
-const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), f: new Set(), c: new Set(), open: null, sort: {atendentes: ["qualificados", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativoet: ["enviados", -1], ativoneg: ["dk", -1], ativofunil: ["ord", 1], drill: ["dk", -1]}, funil: ""};
+const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), f: new Set(), c: new Set(), i: new Set(), open: null, sort: {atendentes: ["qualificados", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativoet: ["enviados", -1], ativoneg: ["dk", -1], ativofunil: ["ord", 1], inicio: ["contatos", -1], drill: ["dk", -1]}, funil: ""};
 
 function lerHash() {
   const t = (location.hash || "#geral").slice(1);
@@ -174,6 +176,7 @@ function opcoes() {
   return {
     e: ENTRADAS.map(([k, l]) => [k, l]),
     q: CLASSES.map(([k, l]) => [k, l]),
+    i: INICIO.map(([k, l]) => [k, l]),
     a: conta((r) => [r.a || "(só bot / sem atendente)"]).map(([k]) => [k, k]),
     t: conta((r) => r.t.length ? r.t : [SEM_TAG]).map(([k]) => [k, k]),
     f: conta((r) => [r.fu || SEM_FUNIL]).map(([k]) => [k, k]),
@@ -187,6 +190,7 @@ function filtrar(semPeriodo) {
     if (!semPeriodo) { const k = dk(r.d); if (k < de || k > ate) return false; }
     if (S.e.size && !S.e.has(r.e)) return false;
     if (S.q.size && !S.q.has(r.q)) return false;
+    if (S.i.size && !S.i.has(r.ini)) return false;
     if (S.a.size && !S.a.has(r.a || "(só bot / sem atendente)")) return false;
     if (S.t.size && !(r.t.length ? r.t : [SEM_TAG]).some((t) => S.t.has(t))) return false;
     if (S.f.size && !S.f.has(r.fu || SEM_FUNIL)) return false;
@@ -234,7 +238,7 @@ function desenharFiltros() {
   $("#filters").innerHTML =
     `<select class="sel" id="per" aria-label="Período"><option value="">Período</option><option value="ontem">Último dia</option><option value="7">Últimos 7 dias</option><option value="30">Últimos 30 dias</option><option value="mes">Este mês</option><option value="tudo">Tudo</option></select>` +
     `<span class="dates"><input type="date" class="datei" id="de" aria-label="De" min="${min}" max="${max}" value="${S.de}"> <span class="mut">a</span> <input type="date" class="datei" id="ate" aria-label="Até" min="${min}" max="${max}" value="${S.ate}"></span>` +
-    msBotao("e", "Entrada", "Todas") + msBotao("q", "Qualificação", "Todas") + msBotao("a", "Atendente", "Todos") + msBotao("t", "Tag", "Todas") + (DADOS.some((r) => r.fu) ? msBotao("f", "Funil", "Todos") + msBotao("c", "Campanha CRM", "Todas") : "") +
+    msBotao("e", "Entrada", "Todas") + msBotao("q", "Qualificação", "Todas") + msBotao("i", "Quem iniciou", "Todos") + msBotao("a", "Atendente", "Todos") + msBotao("t", "Tag", "Todas") + (DADOS.some((r) => r.fu) ? msBotao("f", "Funil", "Todos") + msBotao("c", "Campanha CRM", "Todas") : "") +
     `<button class="lnk" id="clear">Limpar filtros</button>`;
 }
 function aplicarPeriodo(p) {
@@ -292,7 +296,8 @@ let TIPS = {};
 function geral(rs, ant) {
   const t = totais(rs), a = ant ? totais(ant) : null;
   const dE = porDia(rs, "e"), dQ = porDia(rs, "q");
-  TIPS = {de: [dE, ENTRADAS], dq: [dQ, CLASSES]};
+  const dI = porDia(rs, "ini");
+  TIPS = {de: [dE, ENTRADAS], dq: [dQ, CLASSES], di: [dI, INICIO]};
   const pico = dE.reduce((x, d) => !x || d.n > x.n ? d : x, null);
   const frase = rs.length ? `${N(t.contatos)} entradas no Televendas, ${N(t.qualificado)} qualificadas. ${PC(t.resposta)} dos contatos responderam e ${PC(t.taxa)} de quem respondeu se qualificou.` + (pico ? ` O dia de mais movimento foi ${pico.d}, com ${N(pico.n)} entradas.` : "") : "Nenhum contato com esses filtros.";
   const f = [["Entradas", t.contatos], ["Responderam", t.escreveram], ["Qualificados", t.qualificado]];
@@ -307,7 +312,18 @@ function geral(rs, ant) {
     `</div></section>` +
     `<section class="box flat"><div class="bh"><h2>Como os contatos terminaram</h2></div><div class="rows">` +
     CLASSES.map(([k, l, c]) => `<div class="row"><span>${l}</span><div class="track"><span style="width:${t.contatos ? (t[k] / t.contatos * 100).toFixed(1) : 0}%;background:${c}"></span></div><span class="n">${N(t[k])} · ${PC(ratio(t[k], t.contatos))}</span></div>`).join("") +
-    `</div></section></div>` + definicoes();
+    `</div></section></div>` + quemIniciou(rs, dI) + definicoes();
+}
+
+function quemIniciou(rs, dI) {
+  const linhas = INICIO.map(([k, l]) => {
+    const g = rs.filter((r) => r.ini === k), resp = g.filter((r) => r.r).length, q = g.filter((r) => r.q === "qualificado").length;
+    return {nome: l, contatos: g.length, part: ratio(g.length, rs.length), resp, taxa: ratio(resp, g.length), qual: q, taxaq: ratio(q, g.length)};
+  });
+  const cols = [["nome", "Quem iniciou"], ["contatos", "Conversas", N], ["part", "% do total", PC], ["resp", "Cliente respondeu", N], ["taxa", "Taxa de resposta", PC], ["qual", "Qualificados", N], ["taxaq", "Qualificados / conversas", PC]];
+  return `<div class="grid g2" style="margin-top:14px">` +
+    `<section class="box flat"><div class="bh"><h2>Quem iniciou a conversa, por dia</h2>${legenda(INICIO)}</div>${colunas(dI, INICIO, "di")}</section>` +
+    `<section class="box"><div class="bh"><h2>Por quem iniciou</h2><span class="sm mut">time: o atendente escreveu primeiro no dia · cliente: o cliente escreveu primeiro · bot: a conversa começou no robô</span></div>${tabela("inicio", linhas, cols)}</section></div>`;
 }
 
 function tabela(id, linhas, cols) {
@@ -532,7 +548,7 @@ document.addEventListener("click", (ev) => {
   if (el.dataset.ms) { S.open = S.open === el.dataset.ms ? null : el.dataset.ms; desenharFiltros(); return; }
   if (el.dataset.all) { const k = el.dataset.all; opcoes()[k].forEach(([v]) => S[k].add(v)); desenhar(); return; }
   if (el.dataset.none) { S[el.dataset.none].clear(); desenhar(); return; }
-  if (el.id === "clear") { for (const k of ["e", "q", "a", "t", "f", "c"]) S[k].clear(); aplicarPeriodo("tudo"); S.open = null; desenhar(); return; }
+  if (el.id === "clear") { for (const k of ["e", "q", "a", "t", "f", "c", "i"]) S[k].clear(); aplicarPeriodo("tudo"); S.open = null; desenhar(); return; }
   if (el.dataset.sort) { const [id, k] = el.dataset.sort.split("|"); const s = S.sort[id]; S.sort[id] = s[0] === k ? [k, -s[1]] : [k, k === "nome" ? 1 : -1]; if (id === "drill") abrirDrill($("#drill").dataset.i); else desenhar(); return; }
   if (el.dataset.csv) csv(el.dataset.csv);
 });
