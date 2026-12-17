@@ -724,6 +724,10 @@ function qualificadosLista(a, b) {
   const de = new Date(a).toISOString().slice(0, 10), ate = new Date(Math.max(a, b - 1)).toISOString().slice(0, 10);
   return DADOS.filter((r) => { const x = iso(r.d); return x >= de && x <= ate && r.q === "qualificado" && /venda de plano/i.test(r.fu || "venda de plano"); }).map((r) => r.n || "");
 }
+function leadsNovos(a, b) {
+  const de = new Date(a).toISOString().slice(0, 10), ate = new Date(Math.max(a, b - 1)).toISOString().slice(0, 10);
+  return DADOS.filter((r) => { const x = iso(r.d); return x >= de && x <= ate && r.ini !== "time" && r.e === "contato novo" && /venda de plano/i.test(r.fu || "venda de plano"); }).map((r) => r.n || "");
+}
 function preparar(opts) { if (!PROMESSA) OPT = Object.assign({base: "", data: "../data/"}, opts || {}); return carregar() || Promise.resolve(); }
-return {montar, preparar, qualificados, qualificadosLista, pronto: () => PRONTO};
+return {montar, preparar, qualificados, qualificadosLista, leadsNovos, pronto: () => PRONTO};
 })();
