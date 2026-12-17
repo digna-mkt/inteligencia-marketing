@@ -53,7 +53,7 @@ const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set
 
 function lerHash() {
   const t = S.tab;
-  S.tab = ["geral", "origem", "receptivo", "gads", "meta", "atendentes", "motivos", "campanhas", "ativo"].includes(t) ? t : "geral";
+  S.tab = ["geral", "origem", "gads", "meta", "atendentes", "motivos", "campanhas", "ativo"].includes(t) ? t : "geral";
 }
 
 function opcoes() {
@@ -717,7 +717,7 @@ return PROMESSA = fetch(OPT.base + "dados.json", {cache: "no-store"}).then((r) =
 
 const SHELL = (solo) => `<div class="tv">` + (solo ? `<header class="top"><div class="bar1"><div class="brand"><b>BI Televendas</b> <span class="mut">Grupo Digna</span></div><div class="ctx" id="tv-ctx"></div><div class="fresh" id="tv-fresh">Carregando dados…</div></div>` : `<div class="tvbar"><div class="ctx" id="tv-ctx"></div><div class="fresh" id="tv-fresh">Carregando dados…</div></div>`) +
   `<div class="filters" id="tv-filters"></div><nav class="tabs" id="tv-tabs" aria-label="Telas do Televendas">` +
-  [["geral", "Funil completo"], ["origem", "Origem das conversas"], ["receptivo", "Receptivo (cliente procurou)"], ["ativo", "Ativo do time"], ...(solo ? [["gads", "Google Ads"], ["meta", "Meta Ads"]] : []), ["atendentes", "Atendentes"], ["motivos", "Motivos da qualificação"], ["campanhas", "Tags do RD Conversas"]]
+  [["geral", "Funil completo"], ["origem", "Origem das conversas"], ["ativo", "Ativo do time"], ...(solo ? [["gads", "Google Ads"], ["meta", "Meta Ads"]] : []), ["atendentes", "Atendentes"], ["motivos", "Motivos da qualificação"], ["campanhas", "Tags do RD Conversas"]]
     .map(([k, l]) => `<a href="#" data-tab="${k}">${l}</a>`).join("") + `</nav>` + (solo ? `</header>` : "") +
   `<main id="tv-main"><div class="empty">Carregando dados…</div></main><div id="tv-tip" role="tooltip"></div><div id="tv-drill" hidden></div></div>`;
 function periodoExterno() {
