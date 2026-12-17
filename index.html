@@ -427,7 +427,7 @@ function adLink(nome){if(!nome)return '';const n=String(nome).trim().toLowerCase
 const TIPK={leads:'Negócios criados no RD Station CRM no período, em todos os funis selecionados.',cont:'Pessoas distintas entre os negócios criados (o mesmo contato com dois negócios conta uma vez).',
  qual:'Fonte: RD Station CRM. Negócios que chegaram à etapa de qualificação de cada funil (marco configurado em Configurações).',
  tvq:'Fonte: RD Conversas. Conversas do Televendas em que o cliente pediu valor, plano, cobertura ou contratação, pela regra de qualificação automática (com revisão manual quando houver). Clique para abrir o Televendas.',
- tq:'Qualificados no CRM ÷ negócios criados.',and:'Negócios ainda abertos no CRM.',vend:'Negócios ganhos nos funis de venda do CRM, mais as vendas lançadas fora do CRM.',tv:'Negócios ganhos ÷ negócios criados.',perd:'Negócios perdidos no CRM.',
+ tq:'Qualificados no CRM ÷ negócios criados.',and:'Negócios ainda abertos no CRM.',vend:'Negócios ganhos no funil Venda de plano do CRM, mais as vendas lançadas fora do CRM.',tv:'Negócios ganhos ÷ negócios criados.',perd:'Negócios perdidos no CRM.',
  inv:'Fonte: Meta Ads e Google Ads. Valor investido no período.',cpl:'Investimento ÷ negócios de mídia paga.',cpq:'Investimento em Meta + Google ÷ qualificados atribuídos ao marketing digital. Todo lead qualificado no funil Venda de plano conta como digital.',cmv:'Investimento em Meta + Google ÷ vendas atribuídas ao marketing digital. Toda venda de plano novo (ganha no funil Venda de plano) conta como digital.'};
 VIEWS['origem-conversas']=()=>{const [a,b]=range();const el=document.createElement('div');main.appendChild(el);if(!window.TV)return;TV.montar(el,{base:'televendas/',data:'data/',periodo:[a,b],tab:'origem'})};
 VIEWS['televendas']=()=>{const [a,b]=range();const el=document.createElement('div');main.appendChild(el);if(!window.TV){el.innerHTML='<div class="empty">Não foi possível carregar o Televendas.</div>';return}TV.montar(el,{base:'televendas/',data:'data/',periodo:[a,b]})};
@@ -440,7 +440,7 @@ VIEWS['visao-geral']=()=>{if(window.TV&&!TV.pronto())TV.preparar({base:'televend
   ['tvq','Leads qualificados no RD Conversas',window.TV&&TV.pronto()?N(TV.qualificados(a,b)):'…','Televendas, pela conversa do cliente',null,null],
   ['tq','Taxa de qualificação',ev?null:PC(k.tq),k.qs?'qualificados ÷ negócios, '+scopeName(k.qs):'qualificados ÷ negócios',k.tq,c&&c.tq,0,PC],
   ['and','Em andamento',N(k.and),ev?'abertos agora':'ainda abertos',k.and,c&&c.and],
-  ['vend','Vendas',N(k.vend+k.man.n),k.man.n?N(k.vend)+' no RD + '+N(k.man.n)+' fora do RD':(k.man.blocked?'no RD; as de fora não se dividem por este filtro':'ganhos nos funis de venda'),k.vend+k.man.n,c&&(c.vend+c.man.n)],
+  ['vend','Vendas',N(k.vend+k.man.n),k.man.n?N(k.vend)+' no RD + '+N(k.man.n)+' fora do RD':(k.man.blocked?'no RD; as de fora não se dividem por este filtro':'ganhos no funil Venda de plano'),k.vend+k.man.n,c&&(c.vend+c.man.n)],
   ['tv','Conversão em vendas',ev?null:PC(k.tv),'ganhos no RD ÷ negócios',k.tv,c&&c.tv,0,PC],
   ['perd','Perdas',N(k.perd),'negócios perdidos',k.perd,c&&c.perd,1],
   ['inv','Investimento em mídia',R(k.inv),k.inv==null?(k.why||''):(GA?'Meta '+RT(k.invM)+' + Google '+RT(k.invG):'Meta Ads · Google pendente'),k.inv,c&&c.inv,0,RT],
@@ -657,7 +657,7 @@ VIEWS['configuracoes']=()=>{const mk=S.cfgM;const months=[];for(let t=addM(som(N
 let MA=null,MST=null;
 const META_ORIG=/facebook ads|instagram ads|meta ads/i;
 const isMetaO=o=>META_ORIG.test(o||'');
-const isSaleF=f=>!!(FI[f]&&/^vendas?\b/i.test(FI[f].n.trim()));
+const isSaleF=f=>!!(FI[f]&&/^venda de plano$/i.test(FI[f].n.trim()));
 const NC_LABEL={m:'Meta Ads',g:'Google Ads',p:'Mídia paga (canal não informado)',n:'Não paga','':'Sem informação na anotação'};
 const saleMeta=d=>d.nc?(d.nc==='m'||d.nc==='p'):isMetaO(d.o);
 const ACT_URL='https://github.com/myllenafflavia/bi-digna/actions/workflows/sync-meta.yml';
