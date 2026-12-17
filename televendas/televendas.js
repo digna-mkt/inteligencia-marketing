@@ -34,7 +34,7 @@ const dk = (d) => +iso(d).replace(/-/g, "");
 const curto = (d) => d.slice(0, 5);
 
 let DADOS = [], GERADO = "", REGRAS = "";
-const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), f: new Set(), c: new Set(), i: new Set(), o: new Set(), open: null, sort: {atendentes: ["total", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativoet: ["enviados", -1], ativoneg: ["dk", -1], ativofunil: ["ord", 1], origconv: ["contatos", -1], origfonte: ["contatos", -1], gads: ["custo", -1], gadsd: ["dia", -1], meta: ["custo", -1], metad: ["dia", -1], metaad: ["custo", -1], fontes: ["contatos", -1], inicio: ["contatos", -1], drill: ["dk", -1]}, funil: ""};
+const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), f: new Set(), c: new Set(), i: new Set(), o: new Set(), open: null, sort: {atendentes: ["total", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativotipo: ["total", -1], ativoet: ["enviados", -1], ativoneg: ["dk", -1], ativofunil: ["ord", 1], origconv: ["contatos", -1], origfonte: ["contatos", -1], gads: ["custo", -1], gadsd: ["dia", -1], meta: ["custo", -1], metad: ["dia", -1], metaad: ["custo", -1], fontes: ["contatos", -1], inicio: ["contatos", -1], drill: ["dk", -1]}, funil: ""};
 
 function lerHash() {
   const t = S.tab;
@@ -528,6 +528,18 @@ function funilAtivo(at) {
     f.map(([l, n, lista], i) => `<div class="fst"><span><b>${l}</b>${i ? `<br><span class="sm mut">${PC(ratio(n, f[i - 1][1]))} da etapa anterior</span>` : ""}</span><div class="bar" style="width:${at.length ? (n / at.length * 100).toFixed(1) : 0}%"></div><span class="n">${lista ? drill(lista, n, l) : N(n)}</span></div>`).join("") + `</div></section>`;
 }
 
+const TIPO_LEAD = [["mkt", "Lead do marketing", (r) => !!r.c], ["reat", "Reativação (base antiga)", (r) => !r.c && r.t.includes("digna - reativação")], ["av", "Busca própria", (r) => !r.c && !r.t.includes("digna - reativação")]];
+function tipoLeadAtivo(at) {
+  const lin = agrupar(at, (r) => r.a || "(disparo sem atendente)").map((x) => { const o = {nome: x.nome, lista: x.lista, total: x.lista.length};
+    for (const [k, , f] of TIPO_LEAD) { const l = x.lista.filter(f), rp = l.filter((r) => r.r), q = l.filter((r) => r.q === "qualificado"); Object.assign(o, {[k]: l, [k + "r"]: rp, [k + "q"]: q, [k + "t"]: ratio(rp.length, l.length)}); }
+    return o; });
+  const D = (k, t) => (v, r) => drill(r[k], r[k].length, `${r.nome}: ${t}`);
+  const cols = [["nome", "Atendente"], ["total", "Conversas", N]];
+  for (const [k, l] of TIPO_LEAD) cols.push([k, l, D(k, l)], [k + "r", "Responderam", D(k + "r", l + ", responderam")], [k + "t", "Taxa", PC], [k + "q", "Qualif.", D(k + "q", l + ", qualificados")]);
+  return `<section class="box"><div class="bh"><h2>Por atendente e tipo de lead</h2>${fonte("cv")} ${fonte("crm")}</div><p class="sm mut">Lead do marketing: o telefone tem negociação no CRM vinda de campanha. Reativação: sem negociação, com a tag "digna - reativação". Busca própria: sem negociação e sem tag de campanha. Como todo mundo recebe a mesma mistura de leads do marketing, a taxa nessa coluna compara a abordagem de cada atendente.</p>` +
+    tabela("ativotipo", lin, cols) + `</section>`;
+}
+
 function ativo(rs) {
   const at = rs.filter((r) => r.ini === "time");
   const resp = at.filter((r) => r.r).length, qual = at.filter((r) => r.q === "qualificado").length;
@@ -550,6 +562,7 @@ function ativo(rs) {
     `<section class="box"><div class="bh"><h2>Todas as campanhas</h2><button class="btn pr" data-csv="ativo">Baixar CSV</button></div>` + tabela("ativo", camp, [["nome", temCrm ? "Campanha no CRM" : "Campanha (tag)"], ...COLS_ATIVO]) + `</section>` +
     listaNegociacoes(at) +
     `<section class="box"><div class="bh"><h2>Por atendente</h2></div>` + tabela("ativoat", grupoAtivo(at, (r) => r.a || "(sem atendente)"), [["nome", "Atendente"], ...COLS_ATIVO]) + `</section>` +
+    tipoLeadAtivo(at) +
     `<section class="box"><div class="bh"><h2>Por dia</h2></div><div class="rows">` + dias.map((x) => `<div class="row"><span>${curto(x.nome)}</span><div class="track" style="width:${(x.enviados / maxd * 100).toFixed(1)}%"><span style="width:${((x.taxa || 0) * 100).toFixed(1)}%;background:var(--green)"></span></div><span class="n">${N(x.responderam)} de ${N(x.enviados)}</span></div>`).join("") + `</div></section>`;
 }
 
