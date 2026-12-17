@@ -23,7 +23,20 @@ const fonte = (...ks) => `<span class="src">${ks.map((k) => `<i class="${k}">${F
 const FORA_TV = new Set(["Aluska Gomes", "Lindiane Lima", "Cauã Sousa", "Elaine Fabíola", "Ellen Fernandes", "Ellen Clecia", "Larissa Gabrielly Felipe Araujo", "Jose Nascimento", "Rayane Melo", "Natália", "Vaneide Araújo da Silva", "Roseane Santos", "Daniele Gomes", "Adriano Macedo", "Adriano Macedo Alves"]); // atendentes de outros setores
 const MESMO_AT = {"Vilani Gomes": "Vilani Gomes da Silva", "Magna": "Magna Fidelis", "Ildete Brito": "Ildete Brito Dantas"};
 const RECEP = (r) => r.ini === "cliente" || r.ini === "bot";
-let GA = null, MA = null, VENDAS = [], PL = {};
+let GA = null, MA = null, VENDAS = [], PL = {}, SEG = null, TELS = null;
+const b64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+async function abrirSeg(senha) {
+  if (!SEG || !senha || !crypto.subtle) return false;
+  try {
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(senha), "PBKDF2", false, ["deriveKey"]);
+    const k = await crypto.subtle.deriveKey({name: "PBKDF2", salt: b64(SEG.sal), iterations: SEG.it, hash: "SHA-256"}, base, {name: "AES-GCM", length: 256}, false, ["decrypt"]);
+    TELS = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: "AES-GCM", iv: b64(SEG.iv)}, k, b64(SEG.ct))));
+    for (const r of DADOS) if (r.i != null) r.tel = TELS[r.i] || "";
+    try { localStorage.setItem("tv-senha", senha); } catch (e) {}
+    return true;
+  } catch (e) { return false; }
+}
+const urlRD = (r) => r.tel ? `https://app.tallos.com.br/app/chat/phone/${r.tel}` : "";
 const urlConversa = (r) => PL.id && r.ab && PL.gids && PL.gids[r.ab] != null ? `https://docs.google.com/spreadsheets/d/${PL.id}/edit#gid=${PL.gids[r.ab]}&range=A${r.ln}` : "";
 const INICIO = [["time", "Iniciada pelo time", "var(--blue)"], ["retorno", "Retorno do ativo", "#7b5fc4"], ["cliente", "Iniciada pelo cliente", "var(--green)"], ["bot", "Chegou pelo bot", "var(--amber)"]];
 const INI_ROT = Object.fromEntries(INICIO.map(([k, l]) => [k, l])), SEM_INI = "(sem informação)";
@@ -448,7 +461,7 @@ const drill = (lista, n, titulo) => { DRILL.push({lista, titulo}); return `<butt
 const urlNeg = (n) => `https://crm.rdstation.com/app/deals/${encodeURIComponent(n)}`;
 function abrirDrill(i) {
   const d = DRILL[+i]; if (!d) return;
-  const todas = d.lista.map((r) => ({dk: dk(r.d), campanha: r.c || SEM_CAMP, ord: r.et || "99", etapa: semOrdem(r.et) || "—", status: r.st || "sem negociação", resp: r.r ? "sim" : "não", fonte: r.fo || "(sem fonte)", mp: r.mp || (r.st === "perdida" ? "(sem motivo)" : ""), fo: [r.fo, r.mk].filter(Boolean).join(" · "), conv: urlConversa(r), ini: INI_ROT[r.ini] || (r.ab ? "" : "venda no CRM"), qual: QL[r.q] || r.q || "", at: r.a || "", n: r.n}));
+  const todas = d.lista.map((r) => ({dk: dk(r.d), campanha: r.c || SEM_CAMP, ord: r.et || "99", etapa: semOrdem(r.et) || "—", status: r.st || "sem negociação", resp: r.r ? "sim" : "não", fonte: r.fo || "(sem fonte)", mp: r.mp || (r.st === "perdida" ? "(sem motivo)" : ""), fo: [r.fo, r.mk].filter(Boolean).join(" · "), conv: urlConversa(r), rd: urlRD(r), ini: INI_ROT[r.ini] || (r.ab ? "" : "venda no CRM"), qual: QL[r.q] || r.q || "", at: r.a || "", n: r.n}));
   const FD = [["etapa", "Etapa", "todas"], ["status", "Status", "todos"], ["qual", "Qualificação", "todas"], ["resp", "Respondeu", "todos"], ["campanha", "Campanha", "todas"], ["fonte", "Fonte", "todas"], ["mp", "Motivo de perda", "todos"], ["at", "Atendente", "todos"], ["ini", "Quem iniciou", "todos"]];
   d.f = d.f || {};
   const passa = (x, salvo) => FD.every(([k]) => k === salvo || !d.f[k] || x[k] === d.f[k]);
@@ -464,7 +477,7 @@ function abrirDrill(i) {
     (motivos.size ? `<p class="sm"><b>Motivos de perda:</b> ${[...motivos].sort((a, b) => b[1] - a[1]).map(([m, n]) => `${esc(m)} (${N(n)})`).join(" · ")}</p>` : "") +
     `<div class="chips"><button class="btn pr" data-abrirtodas>Abrir todas (${N(com.length)})</button><button class="btn" data-copiar>Copiar links</button></div>` +
     tabela("drill", lin, [["dk", "Dia", (v) => String(v).slice(6, 8) + "/" + String(v).slice(4, 6)], ["campanha", "Campanha no CRM"], ["fo", "Fonte e marketing (CRM)"], ["etapa", "Etapa"], ["status", "Status"], ["mp", "Motivo de perda"], ["qual", "Qualificação"], ["resp", "Respondeu"], ["at", "Atendente"],
-      ["ini", "Quem iniciou"], ["conv", "Conversa", (v) => v ? `<a href="${v}" target="_blank" rel="noopener">ver ↗</a>` : "—"],
+      ["ini", "Quem iniciou"], ["rd", "RD Conversas", (v) => v ? `<a href="${v}" target="_blank" rel="noopener">abrir ↗</a>` : (SEG && !TELS ? `<a href="#" data-tvsenha="1">🔒 senha</a>` : "—")], ["conv", "Planilha", (v) => v ? `<a href="${v}" target="_blank" rel="noopener">ver ↗</a>` : "—"],
       ["n", "Negociação", (v) => v ? `<a href="${urlNeg(v)}" target="_blank" rel="noopener">abrir ↗</a>` : "—"]]) + `</div>`;
   $("#tv-drill").dataset.i = i; $("#tv-drill").hidden = false;
 }
@@ -623,6 +636,7 @@ ROOT.addEventListener("click", (ev) => {
   const dr = ev.target.closest("[data-drill]");
   if (dr) { abrirDrill(dr.dataset.drill); return; }
   if (ev.target.closest("[data-fechar]") || ev.target.id === "tv-drill") { $("#tv-drill").hidden = true; return; }
+  if (ev.target.closest("[data-tvsenha]")) { ev.preventDefault(); const sx = prompt("Senha do BI para abrir as conversas no RD Conversas:"); if (sx) abrirSeg(sx).then((ok) => { if (!ok) alert("Senha incorreta."); else { desenhar(); const i = $("#tv-drill").dataset.i; if (i != null) abrirDrill(i); } }); return; }
   if (ev.target.closest("[data-dflimpar]")) { const i = $("#tv-drill").dataset.i; DRILL[+i].f = {}; abrirDrill(i); return; }
   if (ev.target.closest("[data-abrirtodas]") || ev.target.closest("[data-copiar]")) {
     const d = DRILL[+$("#tv-drill").dataset.i], urls = (d.visiveis || []).filter((r) => r.n).map((r) => urlNeg(r.n));
@@ -683,8 +697,11 @@ fetch(OPT.data + "google.json", {cache: "no-store"}).then((r) => r.ok ? r.json()
 return PROMESSA = fetch(OPT.base + "dados.json", {cache: "no-store"}).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((j) => {
   PL = j.planilha || {};
   VENDAS = (j.vendas || []).filter((v) => v.d).map((v) => ({d: v.d.slice(8, 10) + "/" + v.d.slice(5, 7) + "/" + v.d.slice(0, 4), iso: v.d, fu: v.fu, fo: v.fo, c: v.c, n: v.n, st: "ganha", t: [], q: "", a: ""}));
-  DADOS = (j.registros || []).map((r) => (MESMO_AT[r.a] ? Object.assign(r, {a: MESMO_AT[r.a]}) : r)).map((r) => (r.ra && r.ini !== "time" ? Object.assign(r, {ini: "retorno"}) : r)).filter((r) => !/^SDR - Parque da Paz$/i.test(r.fu || "") && !FORA_TV.has(r.a || "")); // funil fora do escopo do Televendas
+  SEG = j.seg || null; TELS = null;
+  DADOS = (j.registros || []).map((r, i) => Object.assign(r, {i})).map((r) => (MESMO_AT[r.a] ? Object.assign(r, {a: MESMO_AT[r.a]}) : r)).map((r) => (r.ra && r.ini !== "time" ? Object.assign(r, {ini: "retorno"}) : r)).filter((r) => !/^SDR - Parque da Paz$/i.test(r.fu || "") && !FORA_TV.has(r.a || "")); // funil fora do escopo do Televendas
   GERADO = j.gerado_em || ""; REGRAS = j.regras || ""; PRONTO = true;
+  let salva = ""; try { salva = localStorage.getItem("tv-senha") || ""; } catch (e) {}
+  if (salva) abrirSeg(salva).then((ok) => { if (ok && montado()) desenhar(); });
   if (!montado()) return;
   $("#tv-fresh").innerHTML = `<span class="dot"></span>Atualizado em ${esc(GERADO)} · ${esc(REGRAS)}`;
   if (OPT.periodo) periodoExterno(); else aplicarPeriodo("tudo");
