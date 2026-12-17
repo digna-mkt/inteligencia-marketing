@@ -425,7 +425,7 @@ const lnk=(u,t)=>` <a href="${u}" target="_blank" rel="noopener" title="${t}" on
 function adLink(nome){if(!nome)return '';const n=String(nome).trim().toLowerCase();
  if(MA)for(const ac in MA){const c=(MA[ac].names||{}).c||{};for(const id in c)if(String(c[id]).trim().toLowerCase()===n)return lnk(mUrl(ac,id),'Abrir no Gerenciador de Anúncios do Meta')}
  if(GA&&GA.camps)for(const id in GA.camps)if(String(GA.camps[id][0]).trim().toLowerCase()===n)return lnk(gUrl(id),'Abrir no Google Ads');return ''}
-const TIPK={leads:'Negócios criados no RD Station CRM no período, em todos os funis selecionados.',cont:'Pessoas distintas entre os negócios criados (o mesmo contato com dois negócios conta uma vez).',
+const TIPK={leads:'Negócios criados no CRM no período mais os contatos novos que procuraram o Televendas no RD Conversas e ainda não têm negócio no CRM.',cont:'Pessoas distintas entre os negócios criados (o mesmo contato com dois negócios conta uma vez).',
  qual:'Fonte: RD Station CRM. Negócios que chegaram à etapa de qualificação de cada funil (marco configurado em Configurações).',
  tvq:'Fonte: RD Conversas. Conversas do Televendas em que o cliente pediu valor, plano, cobertura ou contratação, pela regra de qualificação automática (com revisão manual quando houver). Clique para abrir o Televendas.',
  tq:'Qualificados no CRM ÷ negócios criados.',and:'Negócios ainda abertos no CRM.',vend:'Negócios ganhos no funil Venda de plano do CRM, mais as vendas lançadas fora do CRM.',tv:'Vendas (funil Venda de plano, incluindo as lançadas fora do CRM) ÷ todos os leads: negócios criados no CRM mais os contatos novos que procuraram o Televendas no RD Conversas e não têm negócio no CRM.',perd:'Negócios perdidos no CRM.',
@@ -435,7 +435,7 @@ VIEWS['televendas']=()=>{const [a,b]=range();const el=document.createElement('di
 VIEWS['visao-geral']=()=>{if(window.TV&&!TV.pronto())TV.preparar({base:'televendas/',data:'data/'}).then(()=>{if(S.tab==='visao-geral')renderView()});const [a,b]=range(),cr=crange(a,b);const k=K(a,b),c=cr?K(cr[0],cr[1],S.mode==='entrada'?Math.min(NOW,cr[1]+(NOW-b)):cr[1]):null;const ev=S.mode==='eventos';
  const mq=metaPer(a,b,'q');const qInt=qCount(a,b)+qMan(a,b);const pq=mq?qInt/mq:null;
  const cards=[
-  ['leads','Leads entrantes',N(k.leads),'negócios criados',k.leads,c&&c.leads],
+  ['leads','Leads entrantes',N(k.leads+k.ltv),N(k.leads)+' negócios no CRM + '+N(k.ltv)+' contatos só no RD Conversas',k.leads+k.ltv,c&&(c.leads+c.ltv)],
   ['cont','Contatos únicos',N(k.cont),'pessoas distintas',k.cont,c&&c.cont],
   ['qint','Leads qualificados (CRM + RD Conversas)',N(k.qual+k.qtv),N(k.qual)+' no CRM + '+N(k.qtv)+' só no RD Conversas, sem repetir',k.qual+k.qtv,c&&(c.qual+c.qtv)],
   ['qual','Leads qualificados no RD Station CRM',N(k.qual),(k.qs?scopeName(k.qs):(ev?'qualificações no período':'dos negócios criados'))+(k.qMn?' · inclui '+N(k.qMn)+' vendas lançadas fora do CRM':''),k.qual,c&&c.qual],
