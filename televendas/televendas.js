@@ -23,7 +23,7 @@ const fonte = (...ks) => `<span class="src">${ks.map((k) => `<i class="${k}">${F
 const RECEP = (r) => r.ini === "cliente" || r.ini === "bot";
 let GA = null, MA = null, VENDAS = [], PL = {};
 const urlConversa = (r) => PL.id && r.ab && PL.gids && PL.gids[r.ab] != null ? `https://docs.google.com/spreadsheets/d/${PL.id}/edit#gid=${PL.gids[r.ab]}&range=A${r.ln}` : "";
-const INICIO = [["time", "Iniciada pelo time", "var(--blue)"], ["cliente", "Iniciada pelo cliente", "var(--green)"], ["bot", "Chegou pelo bot", "var(--amber)"]];
+const INICIO = [["time", "Iniciada pelo time", "var(--blue)"], ["retorno", "Retorno do ativo", "#7b5fc4"], ["cliente", "Iniciada pelo cliente", "var(--green)"], ["bot", "Chegou pelo bot", "var(--amber)"]];
 const INI_ROT = Object.fromEntries(INICIO.map(([k, l]) => [k, l])), SEM_INI = "(sem informação)";
 const SEM_FONTE = "(sem fonte no CRM)";
 const SEM_TAG = "(sem tag)", SEM_FUNIL = "(sem negociação no CRM)", SEM_CAMP = "(sem campanha no CRM)";
@@ -34,11 +34,11 @@ const dk = (d) => +iso(d).replace(/-/g, "");
 const curto = (d) => d.slice(0, 5);
 
 let DADOS = [], GERADO = "", REGRAS = "";
-const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), f: new Set(), c: new Set(), i: new Set(), o: new Set(), open: null, sort: {atendentes: ["qualificados", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativoet: ["enviados", -1], ativoneg: ["dk", -1], ativofunil: ["ord", 1], gads: ["custo", -1], gadsd: ["dia", -1], meta: ["custo", -1], metad: ["dia", -1], metaad: ["custo", -1], fontes: ["contatos", -1], inicio: ["contatos", -1], drill: ["dk", -1]}, funil: ""};
+const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), f: new Set(), c: new Set(), i: new Set(), o: new Set(), open: null, sort: {atendentes: ["qualificados", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativoet: ["enviados", -1], ativoneg: ["dk", -1], ativofunil: ["ord", 1], origconv: ["contatos", -1], origfonte: ["contatos", -1], gads: ["custo", -1], gadsd: ["dia", -1], meta: ["custo", -1], metad: ["dia", -1], metaad: ["custo", -1], fontes: ["contatos", -1], inicio: ["contatos", -1], drill: ["dk", -1]}, funil: ""};
 
 function lerHash() {
   const t = S.tab;
-  S.tab = ["geral", "receptivo", "gads", "meta", "atendentes", "motivos", "campanhas", "ativo"].includes(t) ? t : "geral";
+  S.tab = ["geral", "origem", "receptivo", "gads", "meta", "atendentes", "motivos", "campanhas", "ativo"].includes(t) ? t : "geral";
 }
 
 function opcoes() {
@@ -193,6 +193,7 @@ function geral(rs, ant) {
     `<div class="cards">` +
     c("Conversas no Televendas", N(rs.length), "contatos por dia no setor", fonte("cv")) +
     c("Receptivo", drill(rec, rec.length, "Receptivo: todas as conversas"), "cliente ou bot começou a conversa", fonte("cv")) +
+    c("Retorno do ativo", drill(rs.filter((r) => r.ini === "retorno"), rs.filter((r) => r.ini === "retorno").length, "Retorno do ativo"), "cliente respondeu nos dias seguintes à abordagem", fonte("cv")) +
     c("Ativo do time", drill(atv, atv.length, "Ativo: todas as conversas"), "atendente abriu a conversa", fonte("cv")) +
     c("Qualificados", drill(rs.filter((r) => r.q === "qualificado"), q(rs), "Todos os qualificados"), `${N(q(rec))} receptivo · ${N(q(atv))} ativo`, fonte("cv")) +
     c("Com negociação", drill(rs.filter((r) => r.n), rs.filter((r) => r.n).length, "Conversas com negociação no CRM"), "telefone achado no CRM", fonte("crm")) +
@@ -338,13 +339,38 @@ function limites() {
     `<li>Anúncios do Meta: o nome da campanha não vem pelo RD Conversas. Só dá para saber que veio de anúncio pela mensagem pronta.</li></ul></details>` + definicoes();
 }
 
+// Origem das conversas: de onde veio cada conversa e como ela começou.
+function origemConversas(rs) {
+  const nomeOrigem = (r) => r.o || "Sem origem identificada";
+  const linha = (nome, l) => {
+    const esc_ = l.filter((r) => r.r), q = l.filter((r) => r.q === "qualificado"), ng = l.filter((r) => r.n), gn = l.filter((r) => r.st === "ganha");
+    return {nome, lista: l, contatos: l.length, rec: l.filter(RECEP), ret: l.filter((r) => r.ini === "retorno"), atv: l.filter((r) => r.ini === "time"), esc: esc_, q, ng, gn, taxa: ratio(esc_.length, l.length), taxaq: ratio(q.length, esc_.length)};
+  };
+  const grupo = (chave) => { const m = new Map(); for (const r of rs) { const k = chave(r); if (!m.has(k)) m.set(k, []); m.get(k).push(r); } return [...m].map(([k, l]) => linha(k, l)); };
+  const D = (campo, rotulo) => (v, r) => drill(r[campo], r[campo].length, `${r.nome}: ${rotulo}`);
+  const cols = [["contatos", "Conversas", (v, r) => drill(r.lista, v, `${r.nome}: conversas`)], ["nrec", "Receptivo", D("rec", "receptivo")], ["natv", "Ativo do time", D("atv", "ativo")], ["nret", "Retorno do ativo", D("ret", "retorno do ativo")],
+    ["nesc", "Cliente escreveu", D("esc", "cliente escreveu")], ["taxa", "Taxa de resposta", PC], ["nq", "Qualificados", D("q", "qualificados")], ["taxaq", "Qualificados / escreveram", PC],
+    ["nng", "Com negociação no CRM", D("ng", "com negociação")], ["ngn", "Ganhas", D("gn", "ganhas")]];
+  const num = (l) => l.map((x) => Object.assign(x, {nrec: x.rec.length, nret: x.ret.length, natv: x.atv.length, nesc: x.esc.length, nq: x.q.length, nng: x.ng.length, ngn: x.gn.length}));
+  const t = linha("Total", rs);
+  const c = (l, v, sub, f) => `<div class="card"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div><div>${f}</div></div>`;
+  const por = num(grupo(nomeOrigem)), porFonte = num(grupo((r) => r.fo || (r.n ? "(negociação sem fonte)" : "(sem negociação no CRM)")));
+  const dO = porDia(rs, "ini"); TIPS = {oi: [dO, INICIO]};
+  return `<div class="head"><h1>Origem das conversas</h1><p class="mut">De onde veio cada conversa do Televendas e como ela começou. Origem é identificada pela conversa e pelas tags do RD Conversas; fonte é a da negociação no RD Station CRM. Todos os números abrem a lista com a conversa e a negociação.</p></div>` +
+    `<div class="cards">` + c("Conversas", drill(rs, rs.length, "Todas as conversas"), "no período", fonte("cv")) + c("Receptivo", drill(t.rec, t.rec.length, "Receptivo"), "cliente ou bot começou", fonte("cv")) +
+    c("Ativo do time", drill(t.atv, t.atv.length, "Ativo do time"), "atendente abriu", fonte("cv")) + c("Retorno do ativo", drill(t.ret, t.ret.length, "Retorno do ativo"), "respondeu nos dias seguintes", fonte("cv")) + c("Qualificados", drill(t.q, t.q.length, "Qualificados"), PC(t.taxaq) + " de quem escreveu", fonte("cv")) + `</div>` +
+    `<section class="box"><div class="bh"><h2>Por origem da conversa</h2><span>${fonte("cv", "crm")}</span></div>` + tabela("origconv", por, [["nome", "Origem"], ...cols]) + `</section>` +
+    `<section class="box"><div class="bh"><h2>Por fonte no CRM</h2><span>${fonte("crm", "rdm")}</span></div>` + tabela("origfonte", porFonte, [["nome", "Fonte no CRM"], ...cols]) + `</section>` +
+    `<section class="box flat"><div class="bh"><h2>Como as conversas começaram, por dia</h2>${legenda(INICIO)}</div>${colunas(dO, INICIO, "oi")}</section>` + definicoes();
+}
+
 function receptivo(rs) {
   const rec = rs.filter(RECEP), t = totais(rec);
   const dQ = porDia(rec, "q"); TIPS = {rq: [dQ, CLASSES]};
   const comoChegou = (r) => ({"Campanha plano novo": "Respondeu campanha plano novo", "Disparo reativação": "Respondeu disparo de reativação", "Digna Pet": "Respondeu campanha Digna Pet"})[r.o] || r.o || "Sem origem identificada";
   const o = agrupar(rec, comoChegou);
   const c = (l, v, sub, f) => `<div class="card"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div><div>${f}</div></div>`;
-  return `<div class="head"><h1>Receptivo: quando o cliente procura a Digna</h1><p class="mut">Conversas em que o cliente (ou o bot, antes de um atendente) escreveu primeiro no dia. É aqui que a qualificação mostra o interesse de quem chega.</p></div>` +
+  return `<div class="head"><h1>Receptivo: quando o cliente procura a Digna</h1><p class="mut">Conversas em que o cliente (ou o bot, antes de um atendente) escreveu primeiro no dia, sem ter sido abordado pelo time nos 7 dias anteriores (esses aparecem como retorno do ativo). É aqui que a qualificação mostra o interesse de quem chega.</p></div>` +
     `<div class="cards">` + c("Conversas", N(t.contatos), "cliente ou bot começou", fonte("cv")) + c("Primeira conversa no RD", N(t.novos), "contato criado no dia", fonte("cv")) + c("Já conversou antes", N(t.retornos), "contato já existia no RD", fonte("cv")) +
     c("Qualificados", N(t.qualificado), PC(t.taxa) + " de quem escreveu", fonte("cv")) + c("Ganhas hoje", N(rec.filter((r) => r.st === "ganha").length), "status atual no CRM", fonte("crm")) + `</div>` +
     `<section class="box"><div class="bh"><h2>Como o cliente chegou</h2><span>${fonte("cv")} <button class="btn pr" data-csv="origens">Baixar CSV</button></span></div>` + tabela("origens", o, [["nome", "Como chegou"], ...COLS]) +
@@ -362,7 +388,7 @@ function quemIniciou(rs, dI) {
   const cols = [["nome", "Quem iniciou"], ["contatos", "Conversas", N], ["part", "% do total", PC], ["resp", "Cliente respondeu", N], ["taxa", "Taxa de resposta", PC], ["qual", "Qualificados", N], ["taxaq", "Qualificados / conversas", PC]];
   return `<div class="grid g2" style="margin-top:14px">` +
     `<section class="box flat"><div class="bh"><h2>Quem iniciou a conversa, por dia</h2>${legenda(INICIO)}</div>${colunas(dI, INICIO, "di")}</section>` +
-    `<section class="box"><div class="bh"><h2>Por quem iniciou</h2><span class="sm mut">time: o atendente escreveu primeiro no dia · cliente: o cliente escreveu primeiro · bot: a conversa começou no robô</span></div>${tabela("inicio", linhas, cols)}</section></div>`;
+    `<section class="box"><div class="bh"><h2>Por quem iniciou</h2><span class="sm mut">time: o atendente escreveu primeiro no dia · retorno: o cliente respondeu nos 7 dias depois de uma abordagem do time · cliente: escreveu primeiro sem abordagem recente · bot: começou no robô</span></div>${tabela("inicio", linhas, cols)}</section></div>`;
 }
 
 function tabela(id, linhas, cols) {
@@ -509,7 +535,7 @@ function ativo(rs) {
   const maxd = Math.max(1, ...dias.map((x) => x.enviados));
   return `<div class="head"><h1>Ativo: conversas abertas pelo time</h1><p class="mut">${fonte("cv", "crm")} Contatos em que o atendente abriu a conversa no dia (inclui os iniciados pelo CRM, com o aviso "Atendimento iniciado"). Respondeu é quem escreveu qualquer coisa de volta no mesmo dia. ${temCrm ? "A campanha é a da negociação mais recente do contato no RD Station CRM, cruzada pelo telefone." : "A campanha vem da tag do contato no RD Conversas (o cruzamento com o RD Station CRM ainda não está ativo)."}</p></div>` +
     `<div class="cards">` + c("Conversas iniciadas", N(at.length), "pelo time no período") + c("Responderam", drill(at.filter((r) => r.r), resp, "Todos que responderam"), "clique para ver e abrir as negociações") +
-    c("Taxa de resposta", PC(ratio(resp, at.length)), "das conversas iniciadas") + c("Qualificados", N(qual), PC(ratio(qual, at.length)) + " das iniciadas") + `</div>` +
+    c("Taxa de resposta", PC(ratio(resp, at.length)), "das conversas iniciadas") + (() => { const rt = rs.filter((r) => r.ini === "retorno"), rq = rt.filter((r) => r.q === "qualificado").length; return c("Retornos nos dias seguintes", drill(rt, rt.length, "Retorno do ativo"), `cliente respondeu depois · ${N(rq)} qualificados`); })() + c("Qualificados", N(qual), PC(ratio(qual, at.length)) + " das iniciadas") + `</div>` +
     linhaResposta(at) +
     (temCrm ? funilAtivo(at) : "") +
     (temCrm ? porFunil(at) : "") +
@@ -524,7 +550,7 @@ function ativo(rs) {
 
 function definicoes() {
   return `<details class="def box"><summary>Como ler os números</summary><dl>` +
-    `<dt>Conversa</dt><dd>Contato atendido no setor Televendas do RD Conversas naquele dia. Quem foi atendido em dois dias conta nos dois.</dd><dt>Receptivo e ativo</dt><dd>Receptivo: o cliente (ou o bot) escreveu primeiro no dia. Ativo: o atendente abriu a conversa, inclusive pelo CRM.</dd>` +
+    `<dt>Conversa</dt><dd>Contato atendido no setor Televendas do RD Conversas naquele dia. Quem foi atendido em dois dias conta nos dois.</dd><dt>Receptivo, ativo e retorno</dt><dd>Ativo: o atendente abriu a conversa no dia, inclusive pelo CRM. Retorno do ativo: o cliente escreveu primeiro no dia, mas o time tinha falado com ele nos 7 dias anteriores. Receptivo: o cliente (ou o bot) escreveu primeiro sem abordagem recente do time.</dd>` +
     `<dt>Primeira conversa no RD</dt><dd>Contato criado no RD Conversas naquele dia, inclusive por importação de base para disparo. Já conversou antes: o contato já existia no RD.</dd>` +
     `<dt>Qualificado</dt><dd>O cliente mandou frase de campanha ou pediu valores, planos, cobertura, jazigo ou contratação.</dd>` +
     `<dt>Não qualificado</dt><dd>Escreveu, mas sem interesse: só cumprimentos ou respostas curtas.</dd>` +
@@ -548,7 +574,7 @@ function desenhar() {
   if (S.de && S.ate) ctx.push(S.de === S.ate ? curtoIso(S.de) : `${curtoIso(S.de)} a ${curtoIso(S.ate)}`);
   if (ant) ctx.push(`comparado com ${curtoIso(p[0])} a ${curtoIso(p[1])}`);
   $("#tv-ctx").innerHTML = ctx.map((c) => `<span class="pill">${esc(c)}</span>`).join("");
-  $("#tv-main").innerHTML = S.tab === "atendentes" ? atendentes(rs) : S.tab === "motivos" ? motivos(rs) : S.tab === "campanhas" ? campanhas(rs) : S.tab === "receptivo" ? receptivo(rs) : S.tab === "gads" ? gads(rs) : S.tab === "meta" ? metaAds(rs) : S.tab === "ativo" ? ativo(rs) : geral(rs, ant);
+  $("#tv-main").innerHTML = S.tab === "atendentes" ? atendentes(rs) : S.tab === "motivos" ? motivos(rs) : S.tab === "campanhas" ? campanhas(rs) : S.tab === "receptivo" ? receptivo(rs) : S.tab === "origem" ? origemConversas(rs) : S.tab === "gads" ? gads(rs) : S.tab === "meta" ? metaAds(rs) : S.tab === "ativo" ? ativo(rs) : geral(rs, ant);
 }
 const curtoIso = (s) => s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(0, 4);
 
@@ -637,7 +663,7 @@ fetch(OPT.data + "google.json", {cache: "no-store"}).then((r) => r.ok ? r.json()
 return PROMESSA = fetch(OPT.base + "dados.json", {cache: "no-store"}).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((j) => {
   PL = j.planilha || {};
   VENDAS = (j.vendas || []).filter((v) => v.d).map((v) => ({d: v.d.slice(8, 10) + "/" + v.d.slice(5, 7) + "/" + v.d.slice(0, 4), iso: v.d, fu: v.fu, fo: v.fo, c: v.c, n: v.n, st: "ganha", t: [], q: "", a: ""}));
-  DADOS = (j.registros || []).filter((r) => !/^SDR - Parque da Paz$/i.test(r.fu || "")); // funil fora do escopo do Televendas
+  DADOS = (j.registros || []).map((r) => (r.ra && r.ini !== "time" ? Object.assign(r, {ini: "retorno"}) : r)).filter((r) => !/^SDR - Parque da Paz$/i.test(r.fu || "")); // funil fora do escopo do Televendas
   GERADO = j.gerado_em || ""; REGRAS = j.regras || ""; PRONTO = true;
   if (!montado()) return;
   $("#tv-fresh").innerHTML = `<span class="dot"></span>Atualizado em ${esc(GERADO)} · ${esc(REGRAS)}`;
@@ -652,7 +678,7 @@ return PROMESSA = fetch(OPT.base + "dados.json", {cache: "no-store"}).then((r) =
 
 const SHELL = (solo) => `<div class="tv">` + (solo ? `<header class="top"><div class="bar1"><div class="brand"><b>BI Televendas</b> <span class="mut">Grupo Digna</span></div><div class="ctx" id="tv-ctx"></div><div class="fresh" id="tv-fresh">Carregando dados…</div></div>` : `<div class="tvbar"><div class="ctx" id="tv-ctx"></div><div class="fresh" id="tv-fresh">Carregando dados…</div></div>`) +
   `<div class="filters" id="tv-filters"></div><nav class="tabs" id="tv-tabs" aria-label="Telas do Televendas">` +
-  [["geral", "Funil completo"], ["receptivo", "Receptivo (cliente procurou)"], ["ativo", "Ativo do time"], ...(solo ? [["gads", "Google Ads"], ["meta", "Meta Ads"]] : []), ["atendentes", "Atendentes"], ["motivos", "Motivos da qualificação"], ["campanhas", "Tags do RD Conversas"]]
+  [["geral", "Funil completo"], ["origem", "Origem das conversas"], ["receptivo", "Receptivo (cliente procurou)"], ["ativo", "Ativo do time"], ...(solo ? [["gads", "Google Ads"], ["meta", "Meta Ads"]] : []), ["atendentes", "Atendentes"], ["motivos", "Motivos da qualificação"], ["campanhas", "Tags do RD Conversas"]]
     .map(([k, l]) => `<a href="#" data-tab="${k}">${l}</a>`).join("") + `</nav>` + (solo ? `</header>` : "") +
   `<main id="tv-main"><div class="empty">Carregando dados…</div></main><div id="tv-tip" role="tooltip"></div><div id="tv-drill" hidden></div></div>`;
 function periodoExterno() {
@@ -664,6 +690,7 @@ function montar(el, opts) {
   OPT = Object.assign({base: "", data: "../data/", solo: false}, opts || {});
   const novo = ROOT !== el;
   ROOT = el; el.innerHTML = SHELL(OPT.solo); ouvir();
+  if (OPT.tab) S.tab = OPT.tab;
   if (OPT.solo === false && (S.tab === "gads" || S.tab === "meta")) S.tab = "geral";
   if (!PRONTO) { carregar(); if (PROMESSA) PROMESSA.then(() => { if (PRONTO && ROOT === el) { if (OPT.periodo) periodoExterno(); desenhar(); } }); return; }
   if (OPT.periodo) periodoExterno();

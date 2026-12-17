@@ -239,7 +239,7 @@ function manual(a,b,fs){if(vmBlock())return {n:0,meta:0,list:[],blocked:true};co
 const meta=(f,k)=>Object.assign({q:0,v:0},cfg.metas[f+'|'+k]||{});
 const orc=(m,k)=>cfg.orc[m+'|'+k]||0;
 /* ================= estado ================= */
-const TABS=[['visao-geral','Visão geral'],['televendas','Televendas'],['funil','Funil'],['qualificacao','Qualificação'],['perdas','Perdas'],['midia','Origens e campanhas'],['meta','Meta Ads'],['google','Google Ads'],['detalhamento','Detalhamento'],['configuracoes','Configurações']];
+const TABS=[['visao-geral','Visão geral'],['televendas','Televendas'],['origem-conversas','Origem das conversas'],['funil','Funil'],['qualificacao','Qualificação'],['perdas','Perdas'],['midia','Origens e campanhas'],['meta','Meta Ads'],['google','Google Ads'],['detalhamento','Detalhamento'],['configuracoes','Configurações']];
 const S={tab:'visao-geral',mode:'entrada',per:'mes',cf:null,ct:null,cmp:'ant',ccf:null,cct:null,gran:'auto',ff:null,tp:null,distP:false,drill:'leads',dq:'',dsort:{k:'c',d:-1},dpage:0,open:null,more:false,macc:new Set,mall:false,mlev:'campaign',mpc:null,mps:null,mpcn:'',mpsn:'',cfgM:ym(NOW),
  f:{marca:new Set,funil:new Set,owner:new Set,origem:new Set,camp:new Set,etapa:new Set,status:new Set,motivo:new Set,praca:new Set}};
 const FL={marca:'Marca',funil:'Funil',owner:'Responsável',origem:'Origem',camp:'Campanha',etapa:'Etapa',status:'Status',motivo:'Motivo de perda',praca:'Praça'};
@@ -429,6 +429,7 @@ const TIPK={leads:'Negócios criados no RD Station CRM no período, em todos os 
  tvq:'Fonte: RD Conversas. Conversas do Televendas em que o cliente pediu valor, plano, cobertura ou contratação, pela regra de qualificação automática (com revisão manual quando houver). Clique para abrir o Televendas.',
  tq:'Qualificados no CRM ÷ negócios criados.',and:'Negócios ainda abertos no CRM.',vend:'Negócios ganhos nos funis de venda do CRM, mais as vendas lançadas fora do CRM.',tv:'Negócios ganhos ÷ negócios criados.',perd:'Negócios perdidos no CRM.',
  inv:'Fonte: Meta Ads e Google Ads. Valor investido no período.',cpl:'Investimento ÷ negócios de mídia paga.',cpq:'Investimento em Meta + Google ÷ qualificados atribuídos ao marketing digital. Todo lead qualificado no funil Venda de plano conta como digital.',cmv:'Investimento em Meta + Google ÷ vendas atribuídas ao marketing digital. Toda venda de plano novo (ganha no funil Venda de plano) conta como digital.'};
+VIEWS['origem-conversas']=()=>{const [a,b]=range();const el=document.createElement('div');main.appendChild(el);if(!window.TV)return;TV.montar(el,{base:'televendas/',data:'data/',periodo:[a,b],tab:'origem'})};
 VIEWS['televendas']=()=>{const [a,b]=range();const el=document.createElement('div');main.appendChild(el);if(!window.TV){el.innerHTML='<div class="empty">Não foi possível carregar o Televendas.</div>';return}TV.montar(el,{base:'televendas/',data:'data/',periodo:[a,b]})};
 VIEWS['visao-geral']=()=>{if(window.TV&&!TV.pronto())TV.preparar({base:'televendas/',data:'data/'}).then(()=>{if(S.tab==='visao-geral')renderView()});const [a,b]=range(),cr=crange(a,b);const k=K(a,b),c=cr?K(cr[0],cr[1],S.mode==='entrada'?Math.min(NOW,cr[1]+(NOW-b)):cr[1]):null;const ev=S.mode==='eventos';
  const mq=metaPer(a,b,'q');const pq=mq?k.qual/mq:null;
@@ -477,13 +478,13 @@ function metaBlock(a,b){const qm=qMan(a,b);const qe=qCount(a,b)+qm;const mq=meta
 function compQual(a,b){if(!window.TV||!TV.pronto())return '';
  const crm=qList(a,b),ids=new Set(crm.map(d=>d.id)),tv=TV.qualificadosLista(a,b);
  const ambos=tv.filter(n=>n&&ids.has(n)).length,semNeg=tv.filter(n=>!n).length,negSemQ=tv.length-ambos-semNeg,tot=crm.length+tv.length-ambos;
- const row=(l,v,tip,strong)=>`<div class="row" data-tip="${esc(tip)}"><span>${strong?'<b>'+l+'</b>':l}</span><span class="n" style="font-weight:800">${N(v)}</span></div>`;
- return `<h3 style="margin-top:14px">De onde vêm os qualificados</h3><div class="rows" style="grid-template-columns:1fr auto">`+
-  row('No RD Station CRM',crm.length,'Negócios que chegaram à etapa de qualificação do funil no CRM. É o número da meta acima.')+
-  row('No RD Conversas (Televendas)',tv.length,'Conversas em que o cliente pediu valor, plano, cobertura ou contratação, pela qualificação automática do Televendas.')+
-  row('Nos dois ao mesmo tempo',ambos,'Qualificados na conversa cuja negociação no CRM também chegou à etapa de qualificação no período.')+
-  row('Total sem repetir (conta para a meta)',tot,'CRM + RD Conversas − os que estão nos dois. É o número usado na meta acima.',1)+`</div>`+
-  `<p class="sm mut" style="margin-top:6px">Quase não há repetição entre as duas fontes: só ${N(ambos)} dos ${N(tv.length)} qualificados na conversa também qualificaram no CRM. Dos outros, ${N(semNeg)} não têm negociação no CRM e ${N(negSemQ)} têm negociação que não chegou à etapa de qualificação. A meta soma as duas fontes sem repetir.</p>`}
+ const tr=(l,v,tip,cls)=>`<tr class="${cls||''}" data-tip="${esc(tip)}"><td>${l}</td><td class="n">${N(v)}</td></tr>`;
+ return `<h3 style="margin-top:16px">De onde vêm os qualificados</h3><table style="width:100%;margin-top:4px"><tbody>`+
+  tr('No RD Station CRM',crm.length,'Negócios que chegaram à etapa de qualificação do funil no CRM.')+
+  tr('No RD Conversas (Televendas)',tv.length,'Conversas em que o cliente pediu valor, plano, cobertura ou contratação, pela qualificação automática do Televendas.')+
+  tr('Nos dois ao mesmo tempo (descontados)',-ambos,'Qualificados na conversa cuja negociação no CRM também chegou à etapa de qualificação. Contam uma vez só.')+
+  tr('<b>Total sem repetir, usado na meta</b>',tot,'CRM + RD Conversas − os que estão nos dois.','tot')+`</tbody></table>`+
+  `<p class="sm mut" style="margin-top:8px">Só ${N(ambos)} dos ${N(tv.length)} qualificados na conversa também qualificaram no CRM. Dos outros, ${N(semNeg)} não têm negociação no CRM e ${N(negSemQ)} têm negociação que não chegou à etapa de qualificação. Veja a aba <a href="#origem-conversas">Origem das conversas</a>.</p>`}
 const fut0=t=>t>NOW;
 function metaTable(){const ks=[...new Set([...Object.keys(cfg.metaGeral||{}),...Object.keys(cfg.metas||{}).map(x=>x.split('|')[1])])].filter(Boolean).sort();
  const rows=ks.map(k=>{const [y,m]=k.split('-').map(Number);const t=Date.UTC(y,m-1,1),e=addM(t,1);const mt=metaMes(k,'q');if(!mt)return '';const qm=fut0(t)?0:qMan(t,Math.min(e,NOW));const q=qCount(t,Math.min(e,NOW))+qm;
