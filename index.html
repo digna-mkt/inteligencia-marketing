@@ -315,6 +315,7 @@ function metaScope(){if(noFilt()&&Object.values(cfg.metaGeral||{}).some(v=>v>0))
 const qMan=(t,e)=>manual(t,e,metaScope()).n;
 const TETO='Teto: se alguma venda lançada for de um lead que já está qualificado no RD, ela conta duas vezes. O valor certo fica entre os dois números.';
 const qAll=(t,e)=>qCount(t,e)+qMan(t,e);
+const qList=(t,e)=>{const sc=metaScope();return SEL().filter(d=>d.qa!=null&&d.qa>=t&&d.qa<e&&(!sc||sc.has(d.qf)))};
 const qCount=(t,e)=>{const sc=metaScope();return SEL().filter(d=>d.qa!=null&&d.qa>=t&&d.qa<e&&(!sc||sc.has(d.qf))).length};
 const scopeLabel=()=>{const sc=metaScope();return sc?[...sc].map(f=>FI[f]?FI[f].n:f).join(', '):'todas as operações'};
 const geralNote=()=>!noFilt()&&Object.keys(cfg.metaGeral||{}).length?'<p class="sm mut">A meta geral vale para todas as operações juntas, sem filtros. Com filtros, aparecem só as metas cadastradas por funil.</p>':'';
@@ -466,8 +467,19 @@ function metaBlock(a,b){const qm=qMan(a,b);const qe=qCount(a,b)+qm;const mq=meta
  if(!mq)return '<p class="mut">Sem metas cadastradas para a seleção.</p>'+geralNote();const p=qe/mq;const r=a<=som(NOW)+DAY&&b>=NOW-DAY&&a>=som(NOW)?ritmo():null;
  return `<p style="margin-top:10px"><span class="fig-n" style="font-size:30px;font-weight:900">${N(qe)}</span> <span class="mut">de ${N(mq)} previstos para o período · ${esc(scopeLabel())}</span></p><div class="meter" aria-label="Atingimento"><span style="width:${Math.min(100,p*100)}%;background:${p>=1?'var(--green)':'var(--blue)'}"></span></div><p class="sm"><b>${nf.format(Math.round(p*100))}% de atingimento</b>${qm?' <span class="mut">· inclui '+N(qm)+' vendas lançadas fora do CRM</span>':''}${qe!==K(a,b).qual?' <span class="mut">· segue a data da qualificação, por isso pode diferir um pouco do cartão na visão por entrada</span>':''}</p>`+
   (r?`<div class="grid g2" style="margin-top:10px;gap:10px"><div><span class="l sm mut">Projeção para ${MES[new Date(NOW).getUTCMonth()]}</span><div class="fig-n" style="font-size:24px;font-weight:900">${N(r.proj)} <span class="sm mut" style="font-weight:700">${nf.format(Math.round(r.proj/r.mt*100))}% da meta de ${N(r.mt)}</span></div><span class="sm mut">no ritmo atual de ${nf1.format(r.ritmo)} por dia</span></div>
-  <div><span class="l sm mut">Para bater a meta</span><div class="fig-n" style="font-size:24px;font-weight:900">${r.falta?N(r.falta):'Meta batida'}</div><span class="sm mut">${r.falta?'faltam, cerca de '+nf1.format(r.porDia)+' por dia nos '+r.rest+' dias restantes':'já acima da meta do mês'}</span></div></div>`:'')+geralNote()+
+  <div><span class="l sm mut">Para bater a meta</span><div class="fig-n" style="font-size:24px;font-weight:900">${r.falta?N(r.falta):'Meta batida'}</div><span class="sm mut">${r.falta?'faltam, cerca de '+nf1.format(r.porDia)+' por dia nos '+r.rest+' dias restantes':'já acima da meta do mês'}</span></div></div>`:'')+geralNote()+compQual(a,b)+
   `<h3 style="margin-top:14px">Últimos 12 meses</h3>${leg([['Qualificados no RD','var(--blue)'],['Vendas fora do CRM','color-mix(in srgb,var(--green) 55%,transparent)'],['Meta','var(--ink)',1]])}<div class="fig s" id="f-meta"></div>`}
+// Composição: qualificados no RD Station CRM × no RD Conversas (Televendas), e quantos se repetem (mesma negociação).
+function compQual(a,b){if(!window.TV||!TV.pronto())return '';
+ const crm=qList(a,b),ids=new Set(crm.map(d=>d.id)),tv=TV.qualificadosLista(a,b);
+ const ambos=tv.filter(n=>n&&ids.has(n)).length,semNeg=tv.filter(n=>!n).length,negSemQ=tv.length-ambos-semNeg,tot=crm.length+tv.length-ambos;
+ const row=(l,v,tip,strong)=>`<div class="row" data-tip="${esc(tip)}"><span>${strong?'<b>'+l+'</b>':l}</span><span class="n" style="font-weight:800">${N(v)}</span></div>`;
+ return `<h3 style="margin-top:14px">De onde vêm os qualificados</h3><div class="rows" style="grid-template-columns:1fr auto">`+
+  row('No RD Station CRM (contam para a meta)',crm.length,'Negócios que chegaram à etapa de qualificação do funil no CRM. É o número da meta acima.')+
+  row('No RD Conversas (Televendas)',tv.length,'Conversas em que o cliente pediu valor, plano, cobertura ou contratação, pela qualificação automática do Televendas.')+
+  row('Nos dois ao mesmo tempo',ambos,'Qualificados na conversa cuja negociação no CRM também chegou à etapa de qualificação no período.')+
+  row('Total sem repetir',tot,'CRM + RD Conversas − os que estão nos dois.',1)+`</div>`+
+  `<p class="sm mut" style="margin-top:6px">Quase não há repetição entre as duas fontes: só ${N(ambos)} dos ${N(tv.length)} qualificados na conversa também qualificaram no CRM. Dos outros, ${N(semNeg)} não têm negociação no CRM e ${N(negSemQ)} têm negociação que não chegou à etapa de qualificação. A meta hoje conta só o CRM.</p>`}
 const fut0=t=>t>NOW;
 function metaTable(){const ks=[...new Set([...Object.keys(cfg.metaGeral||{}),...Object.keys(cfg.metas||{}).map(x=>x.split('|')[1])])].filter(Boolean).sort();
  const rows=ks.map(k=>{const [y,m]=k.split('-').map(Number);const t=Date.UTC(y,m-1,1),e=addM(t,1);const mt=metaMes(k,'q');if(!mt)return '';const qm=fut0(t)?0:qMan(t,Math.min(e,NOW));const q=qCount(t,Math.min(e,NOW))+qm;
