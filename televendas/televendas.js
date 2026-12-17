@@ -20,6 +20,7 @@ const CL = Object.fromEntries(CLASSES.map(([k, l, c]) => [k, {l, c}]));
 const ENTRADAS = [["contato novo", "Primeira conversa no RD", "var(--blue)"], ["retorno", "Já conversou antes", "var(--navy)"]];
 const FONTE = {cv: "RD Conversas", crm: "RD Station CRM", ga: "Google Ads", meta: "Meta Ads", rdm: "RD Marketing"};
 const fonte = (...ks) => `<span class="src">${ks.map((k) => `<i class="${k}">${FONTE[k]}</i>`).join("")}</span>`;
+const FORA_TV = new Set(["Aluska Gomes", "Lindiane Lima", "Cauã Sousa"]); // atendentes de outros setores
 const RECEP = (r) => r.ini === "cliente" || r.ini === "bot";
 let GA = null, MA = null, VENDAS = [], PL = {};
 const urlConversa = (r) => PL.id && r.ab && PL.gids && PL.gids[r.ab] != null ? `https://docs.google.com/spreadsheets/d/${PL.id}/edit#gid=${PL.gids[r.ab]}&range=A${r.ln}` : "";
@@ -681,7 +682,7 @@ fetch(OPT.data + "google.json", {cache: "no-store"}).then((r) => r.ok ? r.json()
 return PROMESSA = fetch(OPT.base + "dados.json", {cache: "no-store"}).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).then((j) => {
   PL = j.planilha || {};
   VENDAS = (j.vendas || []).filter((v) => v.d).map((v) => ({d: v.d.slice(8, 10) + "/" + v.d.slice(5, 7) + "/" + v.d.slice(0, 4), iso: v.d, fu: v.fu, fo: v.fo, c: v.c, n: v.n, st: "ganha", t: [], q: "", a: ""}));
-  DADOS = (j.registros || []).map((r) => (r.ra && r.ini !== "time" ? Object.assign(r, {ini: "retorno"}) : r)).filter((r) => !/^SDR - Parque da Paz$/i.test(r.fu || "")); // funil fora do escopo do Televendas
+  DADOS = (j.registros || []).map((r) => (r.ra && r.ini !== "time" ? Object.assign(r, {ini: "retorno"}) : r)).filter((r) => !/^SDR - Parque da Paz$/i.test(r.fu || "") && !FORA_TV.has(r.a || "")); // funil fora do escopo do Televendas
   GERADO = j.gerado_em || ""; REGRAS = j.regras || ""; PRONTO = true;
   if (!montado()) return;
   $("#tv-fresh").innerHTML = `<span class="dot"></span>Atualizado em ${esc(GERADO)} · ${esc(REGRAS)}`;
