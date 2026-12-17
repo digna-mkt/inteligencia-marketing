@@ -446,23 +446,22 @@ const drill = (lista, n, titulo) => { DRILL.push({lista, titulo}); return `<butt
 const urlNeg = (n) => `https://crm.rdstation.com/app/deals/${encodeURIComponent(n)}`;
 function abrirDrill(i) {
   const d = DRILL[+i]; if (!d) return;
-  const todas = d.lista.map((r) => ({dk: dk(r.d), campanha: r.c || SEM_CAMP, ord: r.et || "99", etapa: semOrdem(r.et) || "—", status: r.st || "sem negociação", mp: r.mp || (r.st === "perdida" ? "(sem motivo)" : ""), fo: [r.fo, r.mk].filter(Boolean).join(" · "), conv: urlConversa(r), ini: INI_ROT[r.ini] || (r.ab ? "" : "venda no CRM"), qual: QL[r.q] || r.q || "", at: r.a || "", n: r.n}));
-  const etapas = [...new Map(todas.map((x) => [x.etapa, x.ord])).entries()].sort((a, b) => a[1].localeCompare(b[1], "pt", {numeric: true}));
-  const status = [...new Set(todas.map((x) => x.status))];
-  const quals = [...new Set(todas.map((x) => x.qual))];
-  const fe = d.fe ?? "", fs = d.fs ?? "", fq = d.fq ?? "";
-  const lin = todas.filter((x) => (!fe || x.etapa === fe) && (!fs || x.status === fs) && (!fq || x.qual === fq));
+  const todas = d.lista.map((r) => ({dk: dk(r.d), campanha: r.c || SEM_CAMP, ord: r.et || "99", etapa: semOrdem(r.et) || "—", status: r.st || "sem negociação", resp: r.r ? "sim" : "não", fonte: r.fo || "(sem fonte)", mp: r.mp || (r.st === "perdida" ? "(sem motivo)" : ""), fo: [r.fo, r.mk].filter(Boolean).join(" · "), conv: urlConversa(r), ini: INI_ROT[r.ini] || (r.ab ? "" : "venda no CRM"), qual: QL[r.q] || r.q || "", at: r.a || "", n: r.n}));
+  const FD = [["etapa", "Etapa", "todas"], ["status", "Status", "todos"], ["qual", "Qualificação", "todas"], ["resp", "Respondeu", "todos"], ["campanha", "Campanha", "todas"], ["fonte", "Fonte", "todas"], ["mp", "Motivo de perda", "todos"], ["at", "Atendente", "todos"], ["ini", "Quem iniciou", "todos"]];
+  d.f = d.f || {};
+  const passa = (x, salvo) => FD.every(([k]) => k === salvo || !d.f[k] || x[k] === d.f[k]);
+  const lin = todas.filter((x) => passa(x));
+  const opcoes = (k) => { const m = new Map(); for (const x of todas) if (passa(x, k) && x[k] !== "") m.set(x[k], (m.get(x[k]) || 0) + 1); const l = [...m]; return k === "etapa" ? l.sort((p, q) => (todas.find((x) => x.etapa === p[0]).ord).localeCompare(todas.find((x) => x.etapa === q[0]).ord, "pt", {numeric: true})) : l.sort((p, q) => q[1] - p[1]); };
+  const filtros = FD.map(([k, l, t]) => { const o = opcoes(k); if (o.length < 2 && !d.f[k]) return ""; return `<select class="sel" data-df="${k}" aria-label="${l}"><option value="">${l}: ${t}</option>${o.map(([v, n]) => `<option value="${esc(v)}" ${v === d.f[k] ? "selected" : ""}>${l}: ${esc(v)} (${N(n)})</option>`).join("")}</select>`; }).join("");
   d.visiveis = lin;
   const com = lin.filter((x) => x.n);
   const motivos = new Map(); for (const x of lin) if (x.status === "perdida") motivos.set(x.mp, (motivos.get(x.mp) || 0) + 1);
   $("#tv-drill").innerHTML = `<div class="dbox" role="dialog" aria-modal="true"><div class="bh"><h2>${esc(d.titulo)}</h2><button class="lnk" data-fechar>Fechar ✕</button></div>` +
     `<p class="sm mut">${N(lin.length)} contatos, ${N(com.length)} com negociação no RD Station CRM. "Conversa" abre a linha na planilha do Televendas, com o texto e o contato (precisa estar logado no Google com acesso à planilha). "Abrir todas" abre uma aba por negociação: se o navegador bloquear, permita pop-ups para esta página.</p>` +
-    `<div class="chips"><select class="sel" data-dfe aria-label="Etapa"><option value="">Etapa: todas</option>${etapas.map(([e]) => `<option ${e === fe ? "selected" : ""}>${esc(e)}</option>`).join("")}</select>` +
-    `<select class="sel" data-dfs aria-label="Status"><option value="">Status: todos</option>${status.map((e) => `<option ${e === fs ? "selected" : ""}>${esc(e)}</option>`).join("")}</select>` +
-    `<select class="sel" data-dfq aria-label="Qualificação"><option value="">Qualificação: todas</option>${quals.map((e) => `<option ${e === fq ? "selected" : ""}>${esc(e)}</option>`).join("")}</select></div>` +
+    `<div class="chips">${filtros}${Object.values(d.f).some(Boolean) ? `<button class="lnk" data-dflimpar>Limpar filtros</button>` : ""}</div>` +
     (motivos.size ? `<p class="sm"><b>Motivos de perda:</b> ${[...motivos].sort((a, b) => b[1] - a[1]).map(([m, n]) => `${esc(m)} (${N(n)})`).join(" · ")}</p>` : "") +
     `<div class="chips"><button class="btn pr" data-abrirtodas>Abrir todas (${N(com.length)})</button><button class="btn" data-copiar>Copiar links</button></div>` +
-    tabela("drill", lin, [["dk", "Dia", (v) => String(v).slice(6, 8) + "/" + String(v).slice(4, 6)], ["campanha", "Campanha no CRM"], ["fo", "Fonte e marketing (CRM)"], ["etapa", "Etapa"], ["status", "Status"], ["mp", "Motivo de perda"], ["qual", "Qualificação"], ["at", "Atendente"],
+    tabela("drill", lin, [["dk", "Dia", (v) => String(v).slice(6, 8) + "/" + String(v).slice(4, 6)], ["campanha", "Campanha no CRM"], ["fo", "Fonte e marketing (CRM)"], ["etapa", "Etapa"], ["status", "Status"], ["mp", "Motivo de perda"], ["qual", "Qualificação"], ["resp", "Respondeu"], ["at", "Atendente"],
       ["ini", "Quem iniciou"], ["conv", "Conversa", (v) => v ? `<a href="${v}" target="_blank" rel="noopener">ver ↗</a>` : "—"],
       ["n", "Negociação", (v) => v ? `<a href="${urlNeg(v)}" target="_blank" rel="noopener">abrir ↗</a>` : "—"]]) + `</div>`;
   $("#tv-drill").dataset.i = i; $("#tv-drill").hidden = false;
@@ -622,6 +621,7 @@ ROOT.addEventListener("click", (ev) => {
   const dr = ev.target.closest("[data-drill]");
   if (dr) { abrirDrill(dr.dataset.drill); return; }
   if (ev.target.closest("[data-fechar]") || ev.target.id === "tv-drill") { $("#tv-drill").hidden = true; return; }
+  if (ev.target.closest("[data-dflimpar]")) { const i = $("#tv-drill").dataset.i; DRILL[+i].f = {}; abrirDrill(i); return; }
   if (ev.target.closest("[data-abrirtodas]") || ev.target.closest("[data-copiar]")) {
     const d = DRILL[+$("#tv-drill").dataset.i], urls = (d.visiveis || []).filter((r) => r.n).map((r) => urlNeg(r.n));
     if (ev.target.closest("[data-copiar]")) { navigator.clipboard && navigator.clipboard.writeText(urls.join("\n")); ev.target.closest("button").textContent = "Links copiados"; }
@@ -641,7 +641,7 @@ ROOT.addEventListener("click", (ev) => {
 ROOT.addEventListener("change", (ev) => {
   ev.stopPropagation();
   const t = ev.target;
-  if (t.matches("[data-dfe],[data-dfs],[data-dfq]")) { const i = $("#tv-drill").dataset.i; DRILL[+i][t.matches("[data-dfe]") ? "fe" : t.matches("[data-dfs]") ? "fs" : "fq"] = t.value; abrirDrill(i); return; }
+  if (t.matches("[data-df]")) { const i = $("#tv-drill").dataset.i; DRILL[+i].f[t.dataset.df] = t.value; abrirDrill(i); return; }
   if (t.dataset.mv) { const k = t.dataset.mv; t.checked ? S[k].add(t.value) : S[k].delete(t.value); const aberto = S.open; desenhar(); S.open = aberto; desenharFiltros(); return; }
   if (t.id === "tv-salvos" && t.value) {
     const l = SALVOS();
