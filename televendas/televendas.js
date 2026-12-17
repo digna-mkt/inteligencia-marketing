@@ -49,7 +49,7 @@ const dk = (d) => +iso(d).replace(/-/g, "");
 const curto = (d) => d.slice(0, 5);
 
 let DADOS = [], GERADO = "", REGRAS = "";
-const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), f: new Set(), c: new Set(), i: new Set(), o: new Set(), open: null, sort: {atendentes: ["total", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativotipo: ["total", -1], ativoet: ["enviados", -1], ativoneg: ["dk", -1], ativofunil: ["ord", 1], origconv: ["contatos", -1], origfonte: ["contatos", -1], gads: ["custo", -1], gadsd: ["dia", -1], meta: ["custo", -1], metad: ["dia", -1], metaad: ["custo", -1], fontes: ["contatos", -1], inicio: ["contatos", -1], drill: ["dk", -1]}, funil: ""};
+const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), f: new Set(), c: new Set(), i: new Set(), o: new Set(), open: null, sort: {atendentes: ["total", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativotipo: ["total", -1], ativoet: ["enviados", -1], ativoneg: ["dk", -1], ativofunil: ["ord", 1], origconv: ["contatos", -1], origfonte: ["contatos", -1], gads: ["custo", -1], gadsd: ["dia", -1], meta: ["custo", -1], metad: ["dia", -1], metaad: ["custo", -1], fontes: ["contatos", -1], inicio: ["contatos", -1], recat: ["contatos", -1], drill: ["dk", -1]}, funil: ""};
 
 function lerHash() {
   const t = S.tab;
@@ -392,7 +392,9 @@ function receptivo(rs) {
     `<p class="sm mut">"Respondeu campanha" quer dizer que o cliente escreveu primeiro no dia, mas a conversa tem marca de uma campanha do time. "Chegou por conta própria" é quem escreveu sem sinal de campanha ou anúncio.</p></section>` +
     (rs.some((r) => r.fo || r.mk) ? `<section class="box"><div class="bh"><h2>Fonte do lead no CRM</h2><span>${fonte("crm", "rdm")}</span></div>` + tabela("fontes", agrupar(rec, (r) => r.fo || (r.n ? "(negociação sem fonte)" : "(sem negociação no CRM)")), [["nome", "Fonte no CRM"], ...COLS]) +
       `<p class="sm mut">A fonte é preenchida no CRM, à mão ou pela integração com o RD Marketing, na negociação mais recente do contato.</p></section>` : "") +
-    `<section class="box flat"><div class="bh"><h2>Qualificação por dia</h2>${legenda(CLASSES)}</div>${colunas(dQ, CLASSES, "rq")}</section>` + definicoes();
+    `<section class="box"><div class="bh"><h2>Por atendente</h2><span>${fonte("cv")} <button class="btn pr" data-csv="recat">Baixar CSV</button></span></div>` + tabela("recat", agrupar(rec, (r) => r.a || "(sem atendente)").map((x) => ({...x, ganhas: x.lista.filter((r) => r.st === "ganha").length})), [["nome", "Atendente"], ...COLS, ["ganhas", "Ganhas no CRM", (v, r) => drill(r.lista.filter((x) => x.st === "ganha"), v, `${r.nome}: ganhas`)]]) +
+      `<p class="sm mut">Só as conversas em que o cliente ou o bot começou, sem abordagem do time nos 7 dias anteriores. Atendente é quem atendeu a conversa no dia.</p></section>` +
+`<section class="box flat"><div class="bh"><h2>Qualificação por dia</h2>${legenda(CLASSES)}</div>${colunas(dQ, CLASSES, "rq")}</section>` + definicoes();
 }
 
 function quemIniciou(rs, dI) {
@@ -621,7 +623,7 @@ function csv(id) {
     a.href = URL.createObjectURL(new Blob(["\ufeff" + lin.join("\n")], {type: "text/csv"}));
     a.download = "televendas-ativo.csv"; a.click(); return;
   }
-  const g = id === "atendentes" ? agrupar(rs, (r) => r.a || "(só bot / sem atendente)") : id === "origens" ? agrupar(rs.filter(RECEP), (r) => r.o || "Sem origem identificada") : agrupar(rs, (r) => r.t.length ? r.t : [SEM_TAG]);
+  const g = id === "atendentes" ? agrupar(rs, (r) => r.a || "(só bot / sem atendente)") : id === "recat" ? agrupar(rs.filter(RECEP), (r) => r.a || "(sem atendente)") : id === "origens" ? agrupar(rs.filter(RECEP), (r) => r.o || "Sem origem identificada") : agrupar(rs, (r) => r.t.length ? r.t : [SEM_TAG]);
   const cols = [["nome", {atendentes: "atendente", origens: "origem"}[id] || "tag"], ...COLS];
   const lin = [cols.map((c) => c[1]).join(";")].concat(g.map((r) => cols.map(([k]) => { const v = r[k]; return typeof v === "number" && !Number.isInteger(v) ? nf1.format(v * 100) + "%" : `"${String(v ?? "").replace(/"/g, '""')}"`; }).join(";")));
   const a = document.createElement("a");
