@@ -34,7 +34,7 @@ const dk = (d) => +iso(d).replace(/-/g, "");
 const curto = (d) => d.slice(0, 5);
 
 let DADOS = [], GERADO = "", REGRAS = "";
-const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), f: new Set(), c: new Set(), i: new Set(), o: new Set(), open: null, sort: {atendentes: ["qualificados", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativoet: ["enviados", -1], ativoneg: ["dk", -1], ativofunil: ["ord", 1], origconv: ["contatos", -1], origfonte: ["contatos", -1], gads: ["custo", -1], gadsd: ["dia", -1], meta: ["custo", -1], metad: ["dia", -1], metaad: ["custo", -1], fontes: ["contatos", -1], inicio: ["contatos", -1], drill: ["dk", -1]}, funil: ""};
+const S = {tab: "geral", de: "", ate: "", e: new Set(), a: new Set(), q: new Set(), t: new Set(), f: new Set(), c: new Set(), i: new Set(), o: new Set(), open: null, sort: {atendentes: ["total", -1], campanhas: ["contatos", -1], origens: ["contatos", -1], ativo: ["enviados", -1], ativoat: ["enviados", -1], ativoet: ["enviados", -1], ativoneg: ["dk", -1], ativofunil: ["ord", 1], origconv: ["contatos", -1], origfonte: ["contatos", -1], gads: ["custo", -1], gadsd: ["dia", -1], meta: ["custo", -1], metad: ["dia", -1], metaad: ["custo", -1], fontes: ["contatos", -1], inicio: ["contatos", -1], drill: ["dk", -1]}, funil: ""};
 
 function lerHash() {
   const t = S.tab;
@@ -393,7 +393,8 @@ function quemIniciou(rs, dI) {
 
 function tabela(id, linhas, cols) {
   const [sc, sd] = S.sort[id];
-  linhas.sort((x, y) => typeof x[sc] === "string" ? sd * x[sc].localeCompare(y[sc]) : sd * ((x[sc] ?? -1) - (y[sc] ?? -1)));
+  const vv = (o) => Array.isArray(o[sc]) ? o[sc].length : (o[sc] ?? -1);
+  linhas.sort((x, y) => typeof x[sc] === "string" ? sd * x[sc].localeCompare(y[sc]) : sd * (vv(x) - vv(y)));
   return `<div class="scroll"><table><thead><tr>${cols.map(([k, l]) => `<th data-sort="${id}|${k}" class="${k === sc ? "on" : ""}">${l}${k === sc ? (sd < 0 ? " ↓" : " ↑") : ""}</th>`).join("")}</tr></thead><tbody>` +
     linhas.map((r) => `<tr>${cols.map(([k, , f]) => `<td>${f ? f(r[k], r) : esc(r[k])}</td>`).join("")}</tr>`).join("") + `</tbody></table></div>`;
 }
@@ -407,12 +408,16 @@ const COLS = [["contatos", "Conversas", (v, r) => r.lista ? drill(r.lista, v, `$
 
 function atendentes(rs) {
   const g = agrupar(rs, (r) => r.a || "(só bot / sem atendente)");
-  const top = [...g].sort((a, b) => b.qualificados - a.qualificados).slice(0, 12), max = Math.max(1, ...top.map((x) => x.contatos));
-  return `<div class="head"><h1>Atendentes</h1><p class="mut">Cada contato conta para o primeiro atendente da conversa. Receptivo é quando o cliente escreveu primeiro; ativo, quando o atendente abriu. Use o filtro "Quem iniciou" para ver só um dos dois. Fonte: RD Conversas.</p></div>` +
-    `<section class="box"><div class="bh"><h2>Quem mais qualificou</h2>${legenda(CLASSES)}</div><div class="rows">` +
-    top.map((x) => `<div class="row"><span>${esc(x.nome)}</span><div class="track" style="width:${(x.contatos / max * 100).toFixed(1)}%">${CLASSES.map(([k, , c]) => { const v = {qualificado: x.qualificados, nao_qualificado: x.nao, revisar: x.revisar, excluido: x.excluidos, sem_texto_cliente: x.sem}[k]; return v ? `<span style="width:${(v / x.contatos * 100).toFixed(1)}%;background:${c}"></span>` : ""; }).join("")}</div><span class="n">${N(x.qualificados)} de ${N(x.contatos)}</span></div>`).join("") +
+  const lin = g.map((x) => { const L = x.lista, by = (k) => L.filter((r) => r.ini === k), tm = by("time"), cl = by("cliente"), bt = by("bot"), rt = by("retorno"), resp = tm.filter((r) => r.r), q = L.filter((r) => r.q === "qualificado");
+    return {lista: L, nome: x.nome, total: L.length, tm, cl, bt, rt, resp, q, recebidas: cl.length + bt.length + rt.length, iniciadas: tm.length, taxa: ratio(resp.length, tm.length), qtm: tm.filter((r) => r.q === "qualificado").length, qrec: q.length - tm.filter((r) => r.q === "qualificado").length, qualificados: q.length}; });
+  const D = (k, t) => (v, r) => drill(r[k], r[k].length, `${r.nome}: ${t}`);
+  const top = [...lin].sort((a, b) => b.total - a.total).slice(0, 15), max = Math.max(1, ...top.map((x) => x.total));
+  return `<div class="head"><h1>Atendentes</h1><p class="mut">Quantas conversas cada atendente abriu e quantas recebeu. Cada contato por dia conta uma vez, para o primeiro atendente da conversa. Clique nos números para abrir as conversas. Fonte: RD Conversas.</p></div>` +
+    `<section class="box"><div class="bh"><h2>Iniciadas e recebidas por atendente</h2>${legenda(INICIO)}</div><div class="rows">` +
+    top.map((x) => `<div class="row"><span>${esc(x.nome)}</span><div class="track" style="width:${(x.total / max * 100).toFixed(1)}%">${INICIO.map(([k, , c]) => { const v = {time: x.tm, retorno: x.rt, cliente: x.cl, bot: x.bt}[k].length; return v ? `<span title="${v}" style="width:${(v / x.total * 100).toFixed(1)}%;background:${c}"></span>` : ""; }).join("")}</div><span class="n">${N(x.iniciadas)} iniciadas · ${N(x.recebidas)} recebidas</span></div>`).join("") +
     `</div></section><section class="box"><div class="bh"><h2>Todos os atendentes</h2><button class="btn pr" data-csv="atendentes">Baixar CSV</button></div>` +
-    tabela("atendentes", g, [["nome", "Atendente"], ["rec", "Receptivo", N], ["atv", "Ativo", N], ...COLS]) + `</section>`;
+    tabela("atendentes", lin, [["nome", "Atendente"], ["total", "Conversas", D("lista", "conversas")], ["iniciadas", "Iniciadas pelo atendente", D("tm", "iniciadas")], ["resp", "Responderam", D("resp", "responderam ao ativo")], ["taxa", "Taxa de resposta", PC], ["recebidas", "Recebidas", (v, r) => drill([...r.cl, ...r.bt, ...r.rt], v, `${r.nome}: recebidas`)], ["cl", "Cliente escreveu", D("cl", "cliente escreveu primeiro")], ["bt", "Via bot", D("bt", "chegaram pelo bot")], ["rt", "Retorno do ativo", D("rt", "retorno do ativo")], ["qualificados", "Qualificados", D("q", "qualificados")], ["qtm", "Qualif. no ativo", N], ["qrec", "Qualif. no recebido", N]]) +
+    `<p class="sm mut">Recebidas = cliente escreveu primeiro + chegou pelo bot + retorno do ativo (cliente escreveu até 7 dias depois de uma abordagem do time).</p></section>`;
 }
 
 function motivos(rs) {
