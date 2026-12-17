@@ -241,7 +241,7 @@ const orc=(m,k)=>cfg.orc[m+'|'+k]||0;
 /* ================= estado ================= */
 const TABS=[['visao-geral','Visão geral'],['televendas','Televendas'],['origem-conversas','Origem das conversas'],['funil','Funil'],['qualificacao','Qualificação'],['perdas','Perdas'],['midia','Origens e campanhas'],['meta','Meta Ads'],['google','Google Ads'],['detalhamento','Detalhamento'],['configuracoes','Configurações']];
 const S={tab:'visao-geral',mode:'entrada',per:'mes',cf:null,ct:null,cmp:'ant',ccf:null,cct:null,gran:'auto',ff:null,tp:null,distP:false,drill:'leads',dq:'',dsort:{k:'c',d:-1},dpage:0,open:null,more:false,macc:new Set,mall:false,mlev:'campaign',mpc:null,mps:null,mpcn:'',mpsn:'',cfgM:ym(NOW),
- f:{marca:new Set,funil:new Set,owner:new Set,origem:new Set,camp:new Set,etapa:new Set,status:new Set,motivo:new Set,praca:new Set}};
+ f:{marca:new Set(['pd']),funil:new Set,owner:new Set,origem:new Set,camp:new Set,etapa:new Set,status:new Set,motivo:new Set,praca:new Set}};
 const FL={marca:'Marca',funil:'Funil',owner:'Responsável',origem:'Origem',camp:'Campanha',etapa:'Etapa',status:'Status',motivo:'Motivo de perda',praca:'Praça'};
 const MORE=['owner','origem','camp','etapa','status','motivo','praca'];
 const STL={open:'Em andamento',won:'Ganho',lost:'Perdido'};
