@@ -190,6 +190,31 @@ h1{font-weight:800}h2,h3{font-weight:700}
 #ov-meta .fig text{fill:#c9cdf2}
 .note{border-radius:14px;border-left:5px solid var(--lime)}
 .tag{border-radius:999px}
+
+/* Celular: filtros recolhidos num botão, horários das fontes compactos */
+.ftog{display:none}
+@media(max-width:700px){
+ .bar1{gap:8px 10px;padding-top:12px}
+ .top .brand{font-size:17px;gap:10px;flex:1}.top .brand img{height:28px}.top .brand span{display:none}
+ .ftog{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px;border:0;border-radius:999px;background:var(--lime);color:var(--navy9);font-weight:700}
+ .top.fopen .ftog{background:#fff}
+ .top .fresh{order:4;flex-basis:100%;font-size:11.5px;gap:2px 10px}
+ .top:not(.fopen) .fresh{display:none}
+ .top:not(.fopen) .filters,.top:not(.fopen) .more{display:none}
+ .ctx{order:3}
+ .filters .fb,.filters .sel{max-width:100%}
+ .tabs a{padding:10px 12px}
+ h1{font-size:23px}
+ .card{min-height:96px;padding:11px 12px}
+}
+
+/* Motivo da marca: pílula sky + ponto lime antes do título de cada seção */
+.box h2::before{content:"";display:inline-block;width:16px;height:8px;border-radius:999px;background:var(--sky);margin-right:4px;vertical-align:.18em}
+.box h2::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--lime);margin-left:0;vertical-align:.18em;order:-1}
+.box h2{display:block}
+.box h2::after{display:none}
+.box h2::before{box-shadow:12px 0 0 -0px var(--lime);margin-right:16px}
+#ov-meta h2::before{background:var(--lime);box-shadow:12px 0 0 0 #fff}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=t&&t.rows[0]&&t.rows[0].cells[i]?t.rows[0].cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -199,6 +224,7 @@ h1{font-weight:800}h2,h3{font-weight:700}
     <div class="brand"><img src="assets/digna-logo-branco.svg" alt="Digna" width="49" height="34"><i class="sep" aria-hidden="true"></i>BI Comercial <span>Grupo Digna</span></div>
     <div class="ctx" id="ctx" aria-live="polite"></div>
     <div class="fresh" id="fresh"></div>
+    <button class="ftog" id="ftog" type="button" aria-expanded="false" aria-controls="filters"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>Filtros</button>
   </div>
   <div class="filters" id="filters"></div>
   <div class="more" id="more" hidden></div>
@@ -206,8 +232,8 @@ h1{font-weight:800}h2,h3{font-weight:700}
 </header>
 <main id="main"></main>
 <div id="tip" role="tooltip"></div>
-<link rel="stylesheet" href="televendas/televendas.css?v=202612231930">
-<script src="televendas/televendas.js?v=202612231930"></script>
+<link rel="stylesheet" href="televendas/televendas.css?v=202612231950">
+<script src="televendas/televendas.js?v=202612231950"></script>
 <script>
 {
 /* ================= utilidades ================= */
@@ -443,6 +469,7 @@ hdr.addEventListener('click',ev=>{const t=ev.target;
  const al=t.closest('[data-all]');if(al){const k=al.dataset.all;S.f[k].clear();prune();refresh(true);const b=document.querySelector(`[data-ms="${k}"]`);if(b)openPop(k,b);return}
  const nn=t.closest('[data-none]');if(nn){const k=nn.dataset.none;opts(k).forEach(x=>S.f[k].add(x.v));refresh(true);const b=document.querySelector(`[data-ms="${k}"]`);if(b)openPop(k,b);return}
  const md=t.closest('[data-mode]');if(md){S.mode=md.dataset.mode;refresh();return}
+ if(t.closest('#ftog')){const tp=document.querySelector('.top');const o=tp.classList.toggle('fopen');t.closest('#ftog').setAttribute('aria-expanded',o);return}
  if(t.closest('#morebtn')){S.more=!S.more;refresh();return}
  if(t.closest('#clear')){Object.values(S.f).forEach(s=>s.clear());refresh();return}});
 hdr.addEventListener('change',ev=>{const t=ev.target;
@@ -798,7 +825,7 @@ VIEWS['meta']=()=>{if(!MA){main.innerHTML=head('Meta Ads ainda não sincronizado
   `<div class="chips">${ex('all','Todas as contas')}${all.map(id=>ex(id,mName(id))).join('')}</div><div class="chips"><button class="chip ${S.mall?'':'on'}" data-mall="0">Só campanhas de captação</button><button class="chip ${S.mall?'on':''}" data-mall="1">Todas as campanhas</button><span class="sm mut" style="align-self:center">${S.mall?'Inclui vagas, eventos e posts impulsionados.':(exSp>0.005?'Fora desta visão: '+esc(M(exSp))+' em campanhas que não são de captação.':'Todas as campanhas do período são de captação.')}</span></div>
   <div class="cards">${cards.map(([l,v,s])=>`<div class="card"><span class="l">${l}</span><span class="v ${v==null?'na':''}">${v==null?(l==='Alcance'||l==='Frequência'?(one?'Indisponível para este intervalo':'Por conta, abaixo'):'—'):esc(v)}</span><span class="s">${esc(s)}</span></div>`).join('')}</div>
   <p class="sm mut" style="margin:-4px 0 14px">Taxas e custos recalculados a partir dos totais. Alcance e frequência são consultados no nível e no intervalo exibidos, porque somar alcance de dias, anúncios ou contas conta a mesma pessoa mais de uma vez. Disponíveis para um dia, um mês, hoje, esta semana, os últimos 7, 30 ou 90 dias e este ano.</p>
-  ${g?`<div class="box"><h2>Investimento, leads e conversas</h2>${leg([['Investimento','color-mix(in srgb,var(--blue) 28%,transparent)'],['Leads Meta','var(--blue)',1],['Conversas','var(--green)',1]])}<div class="fig" id="ma-ts"></div></div>`:''}
+  ${g?`<div class="box"><h2>Investimento, leads e conversas</h2>${leg([['Investimento','color-mix(in srgb,var(--sky) 45%,transparent)'],['Leads Meta','var(--blue)',1],['Conversas','var(--green)',1]])}<div class="fig" id="ma-ts"></div></div>`:''}
   <div class="box"><h2>Por conta</h2><div class="scroll"><table><thead><tr><th>Conta</th><th class="n">Investimento</th><th class="n">Impressões</th><th class="n">Alcance</th><th class="n">Frequência</th><th class="n">Cliques</th><th class="n">Leads Meta</th><th class="n">Custo por lead</th><th class="n">Conversas</th><th class="n">Custo por conversa</th></tr></thead><tbody>${byAcc.map(x=>{const cu=(MA[x.ac].info||{}).currency;return `<tr><td>${esc(mName(x.ac))}<br><span class="sm mut">${esc(cu||'')} · ${esc((MA[x.ac].info||{}).timezone||'')}</span></td><td class="n">${money(x.t.sp,cu)}</td><td class="n">${N(x.t.im)}</td><td class="n">${x.r?N(x.r[0]):'—'}</td><td class="n">${x.r&&x.r[0]?nf1.format(x.r[1]/x.r[0]):'—'}</td><td class="n">${N(x.t.cl)}</td><td class="n">${N(x.t.ld)}</td><td class="n">${money(ratio(x.t.sp,x.t.ld),cu)}</td><td class="n">${N(x.t.mc)}</td><td class="n">${money(ratio(x.t.sp,x.t.mc),cu)}</td></tr>`}).join('')}
   ${acc.length>1?`<tr class="tot"><td>Consolidado</td><td class="n">${M(T.sp)}</td><td class="n">${N(T.im)}</td><td class="n" title="Pessoas podem ter sido alcançadas por mais de uma conta">não somável</td><td class="n">—</td><td class="n">${N(T.cl)}</td><td class="n">${N(T.ld)}</td><td class="n">${C?money(ratio(T.sp,T.ld),C):'—'}</td><td class="n">${N(T.mc)}</td><td class="n">${C?money(ratio(T.sp,T.mc),C):'—'}</td></tr>`:''}</tbody></table></div></div>
   <div class="box"><div class="bh"><div><h2>Detalhamento</h2><p class="mut sm">Clique numa campanha para ver os conjuntos, e num conjunto para ver os anúncios.</p></div></div>${crumbs}
@@ -810,7 +837,7 @@ VIEWS['meta']=()=>{if(!MA){main.innerHTML=head('Meta Ads ainda não sincronizado
   <div class="box"><h2>Validação com o Gerenciador de Anúncios</h2><p class="mut sm">Totais de ${MES[new Date(vm).getUTCMonth()]} de ${new Date(vm).getUTCFullYear()} (mês fechado). Para comparar, use no Gerenciador as mesmas datas (01 a ${fDs(ve-DAY)}), o nível de conta, o fuso da conta e a atribuição padrão. O alcance mensal só aparece depois que a rodada que consulta esse mês concluir.</p>
   <div class="scroll"><table class="stack"><thead><tr><th>Conta</th><th class="n">Investimento</th><th class="n">Impressões</th><th class="n">Alcance</th><th class="n">Cliques</th><th class="n">Cliques no link</th><th class="n">Leads</th><th class="n">Conversas</th><th>Acesso</th></tr></thead><tbody>${valid}</tbody></table></div>
   <p class="sm mut" style="margin-top:8px">Token: ${tok.valid?'válido':'inválido'}${tok.type?' ('+esc(tok.type)+')':''}${tok.next_expiry?', expira em '+esc(fD(tok.next_expiry-OFF)):tok.valid?', sem data de expiração':''}${tok.scopes_known?(tok.ads_read?' · permissão ads_read confirmada':' · <b>sem ads_read</b>'):''}.</p></div>`;
- if(g)xy('ma-ts',{labels:g.out.map(x=>x.l),series:[{n:'Investimento',c:'color-mix(in srgb,var(--blue) 28%,transparent)',t:'bar',v:ser.map(x=>x.sp),ft:v=>C?money(v,C):N(v)},{n:'Leads Meta',c:'var(--blue)',ax:'r',v:ser.map(x=>x.ld)},{n:'Conversas',c:'var(--green)',ax:'r',v:ser.map(x=>x.mc)}],fl:v=>short(v),aria:'Investimento, leads e conversas'})};
+ if(g)xy('ma-ts',{labels:g.out.map(x=>x.l),series:[{n:'Investimento',c:'color-mix(in srgb,var(--sky) 45%,transparent)',t:'bar',v:ser.map(x=>x.sp),ft:v=>C?money(v,C):N(v)},{n:'Leads Meta',c:'var(--blue)',ax:'r',v:ser.map(x=>x.ld)},{n:'Conversas',c:'var(--green)',ax:'r',v:ser.map(x=>x.mc)}],fl:v=>short(v),aria:'Investimento, leads e conversas'})};
 
 /* ================= Google Ads (via script + planilha) ================= */
 let GA=null;
@@ -850,11 +877,11 @@ VIEWS['google']=()=>{if(!GA||!GA.days){main.innerHTML=head('Google Ads ainda nã
  warn.map(w=>`<p class="note">${w}</p>`).join('')+
  `<div class="chips"><button class="chip ${all?'':'on'}" data-gall="0">Só campanhas de captação</button><button class="chip ${all?'on':''}" data-gall="1">Todas as campanhas</button><span class="sm mut" style="align-self:center">${all?'':(exSp>0.005?'Fora desta visão: '+esc(M(exSp))+' em campanhas que não são de captação.':'Todas as campanhas do período são de captação.')}</span></div>
  <div class="cards">${[['Investimento',M(T.sp)],['Impressões',N(T.im)],['Cliques',N(T.cl)],['CTR',PC(ratio(T.cl,T.im))],['CPC',M(ratio(T.sp,T.cl))],['CPM',M(T.im?T.sp/T.im*1000:null)],['Conversões',nf1.format(T.cv)],['Custo por conversão',M(ratio(T.sp,T.cv))]].map(([l,v])=>`<div class="card"><span class="l">${l}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>
- ${g?`<div class="box"><h2>Investimento e conversões</h2>${leg([['Investimento','color-mix(in srgb,var(--blue) 28%,transparent)'],['Conversões','var(--green)',1]])}<div class="fig" id="ga-ts"></div></div>`:''}
+ ${g?`<div class="box"><h2>Investimento e conversões</h2>${leg([['Investimento','color-mix(in srgb,var(--sky) 45%,transparent)'],['Conversões','var(--green)',1]])}<div class="fig" id="ga-ts"></div></div>`:''}
  <div class="box"><h2>Campanhas</h2><div class="scroll"><table class="stack"><thead><tr><th>Campanha</th><th>Tipo</th><th class="n">Investimento</th><th class="n">Impressões</th><th class="n">Cliques</th><th class="n">CTR</th><th class="n">CPC</th><th class="n">Conversões</th><th class="n">Custo por conversão</th><th>Situação</th></tr></thead><tbody>${ents.map(o=>{const c=GA.camps[o.id]||['?','',''];const cl=gClass(o.id);return `<tr><td>${esc(c[0])}${lnk(gUrl(o.id),'Abrir no Google Ads')}</td><td class="sm">${esc(G_TYPE[c[1]]||c[1])}</td><td class="n">${M(o.sp)}</td><td class="n">${N(o.im)}</td><td class="n">${N(o.cl)}</td><td class="n">${PC(ratio(o.cl,o.im))}</td><td class="n">${M(ratio(o.sp,o.cl))}</td><td class="n">${nf1.format(o.cv)}</td><td class="n">${M(ratio(o.sp,o.cv))}</td><td>${cl.inc?'<span class="tag t-won">considerada</span>':'<span class="tag t-lost">fora</span>'}<br><span class="sm mut">${esc(cl.why)}</span></td></tr>`}).join('')||'<tr><td colspan="10" class="mut">Sem veiculação no período.</td></tr>'}</tbody></table></div></div>
  <div class="box"><h2>Google × RD CRM${f?' · '+esc(FI[f].n):''}</h2><p class="mut sm">Conversões são registros do Google Ads. Negócios, qualificados e vendas vêm do RD, com origem Google (ou anotação de venda dizendo Google), no funil ligado à conta.</p>
  <div class="cards">${[['Conversões no Google',nf1.format(gTot(gRows(a,b)).cv)],['Negócios no RD (origem Google)',N(rdEnt.length)],['Qualificados no RD',N(rdQ)],['Vendas (origem Google)',N(rdW)],['Investimento em captação',M(rdSp)],['Custo por negócio no RD',M(ratio(rdSp,rdEnt.length))],['Custo por qualificado no RD',M(ratio(rdSp,rdQ))],['Custo de mídia por venda',M(ratio(rdSp,rdW))]].map(([l,v])=>`<div class="card"><span class="l">${l}</span><span class="v">${esc(v)}</span></div>`).join('')}</div></div>`;
- if(g)xy('ga-ts',{labels:g.out.map(x=>x.l),series:[{n:'Investimento',c:'color-mix(in srgb,var(--blue) 28%,transparent)',t:'bar',v:ser.map(x=>x.sp),ft:v=>M(v)},{n:'Conversões',c:'var(--green)',ax:'r',v:ser.map(x=>x.cv),ft:v=>nf1.format(v)}],fl:v=>short(v),aria:'Investimento e conversões do Google Ads'})};
+ if(g)xy('ga-ts',{labels:g.out.map(x=>x.l),series:[{n:'Investimento',c:'color-mix(in srgb,var(--sky) 45%,transparent)',t:'bar',v:ser.map(x=>x.sp),ft:v=>M(v)},{n:'Conversões',c:'var(--green)',ax:'r',v:ser.map(x=>x.cv),ft:v=>nf1.format(v)}],fl:v=>short(v),aria:'Investimento e conversões do Google Ads'})};
 
 /* ================= eventos das telas ================= */
 main.addEventListener('click',ev=>{const t=ev.target;
