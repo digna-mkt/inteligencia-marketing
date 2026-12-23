@@ -215,6 +215,19 @@ h1{font-weight:800}h2,h3{font-weight:700}
 .box h2::after{display:none}
 .box h2::before{box-shadow:12px 0 0 -0px var(--lime);margin-right:16px}
 #ov-meta h2::before{background:var(--lime);box-shadow:12px 0 0 0 #fff}
+
+/* v3: hierarquia */
+@media(min-width:900px){.top .ctx{display:none}.top .bar1{padding-top:8px;padding-bottom:8px}.top .fresh{margin-left:auto}.tabs a{padding:8px 12px}}
+h1{font-size:clamp(22px,2.3vw,28px)}
+.mg{display:grid;gap:18px 32px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1000px){.mg{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
+.mg-n{font-size:56px;font-weight:800;line-height:1}
+.mg .g2{grid-template-columns:1fr 1fr}
+.mg-d{margin-top:12px}.mg-d summary{cursor:pointer;font-weight:700;color:var(--lime);min-height:32px}.mg-d h3{display:none}
+.gh{font-size:16px;margin:18px 0 8px}
+.gh::before{content:"";display:inline-block;width:16px;height:8px;border-radius:999px;background:var(--sky);box-shadow:12px 0 0 var(--lime);margin-right:18px;vertical-align:.12em}
+@media(min-width:1100px){.cards.c6{grid-template-columns:repeat(6,minmax(0,1fr))}.cards.c4{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.cards .card{min-height:0}.card .s{font-size:12px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=t&&t.rows[0]&&t.rows[0].cells[i]?t.rows[0].cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -232,8 +245,8 @@ h1{font-weight:800}h2,h3{font-weight:700}
 </header>
 <main id="main"></main>
 <div id="tip" role="tooltip"></div>
-<link rel="stylesheet" href="televendas/televendas.css?v=202612231950">
-<script src="televendas/televendas.js?v=202612231950"></script>
+<link rel="stylesheet" href="televendas/televendas.css?v=202612232010">
+<script src="televendas/televendas.js?v=202612232010"></script>
 <script>
 {
 /* ================= utilidades ================= */
@@ -530,7 +543,7 @@ VIEWS['visao-geral']=()=>{if(window.TV&&!TV.pronto())TV.preparar({base:'televend
  main.innerHTML=head(title,`${N(k.leads+k.ltv)} leads entraram (${N(k.leads)} negócios no CRM + ${N(k.ltv)} conversas só no RD Conversas); ${PC(ratio(k.qual+k.qtv,k.leads+k.ltv))} qualificaram. ${cpqTxt} ${cr?'Comparação com '+esc(fD(cr[0]))+' a '+esc(fD(cr[1]-1))+(ev?'.':', medida na mesma idade dos negócios.'):''}`)+
 
   `<div class="box flat" id="ov-meta" style="margin-bottom:16px"><h2>Meta de qualificados</h2><p class="mut sm">Meta mensal proporcional aos dias do período, contando só os funis que têm meta. Soma os qualificados no RD Station CRM e no RD Conversas, sem repetir. Qualificação medida pela data em que aconteceu.</p>${metaBlock(a,b)}</div>`+
-  `<div class="cards">${cards.map(([id,l,v,s,cur,cmp,inv,fm])=>(id==='tvq'?`<a class="card" id="k-${id}" href="#televendas" data-tip="${esc(TIPK[id])}">`:`<button class="card" id="k-${id}" data-drill="${id}" data-tip="${esc(TIPK[id]||'')}">`)+`<span class="l">${l}</span><span class="v ${v==null?'na':''}">${v==null?(id==='tq'||id==='tv'?'Disponível na visão por entrada':'Indisponível'):esc(v)}</span><span class="s">${esc(s)}</span>${cr&&v!=null&&cur!=null?dlt(cur,cmp,inv,fm||N):''}`+(id==='tvq'?'</a>':'</button>')).join('')}</div>`+
+  `${[['Leads e qualificação',['leads','cont','qint','qual','tvq','tq']],['Vendas',['vend','tv','and','perd']],['Mídia e custo',['inv','cpl','cpq','cmv']]].map(([gn,gi])=>`<h2 class="gh">${gn}</h2><div class="cards c${gi.length}">${gi.map(i=>cards.find(c=>c[0]===i)).map(([id,l,v,s,cur,cmp,inv,fm])=>(id==='tvq'?`<a class="card" id="k-${id}" href="#televendas" data-tip="${esc(TIPK[id])}">`:`<button class="card" id="k-${id}" data-drill="${id}" data-tip="${esc(TIPK[id]||'')}">`)+`<span class="l">${l}</span><span class="v ${v==null?'na':''}">${v==null?(id==='tq'||id==='tv'?'Disponível na visão por entrada':'Indisponível'):esc(v)}</span><span class="s">${esc(s)}</span>${cr&&v!=null&&cur!=null?dlt(cur,cmp,inv,fm||N):''}`+(id==='tvq'?'</a>':'</button>')).join('')}</div>`).join('')}`+
   `<div class="grid g2"><div class="box flat" id="ov-evo"><div class="bh"><div><h2>Entrada, qualificação e vendas</h2><p class="mut sm">${ev?'Eventos ocorridos em cada intervalo':'Agrupado pela data de entrada do negócio; conversões contadas até a última atualização'}</p></div>
    <div class="seg" role="group" aria-label="Granularidade">${['auto','hora','dia','semana','mes'].map(g=>`<button data-gran="${g}" class="${S.gran===g?'on':''}">${g==='auto'?'Auto':g==='mes'?'Mês':g[0].toUpperCase()+g.slice(1)}</button>`).join('')}</div></div>
    ${leg([['Leads entrantes','var(--grey)'],['Qualificados','var(--blue)',1],['Vendas','var(--green)',1]])}<div class="fig" id="f-evo"></div></div>
@@ -547,10 +560,10 @@ function campPanel(a,b){if(!MA&&!GA)return '';const rows=[];
  <div class="scroll"><table class="stack"><thead><tr><th>Campanha</th><th>Conta</th><th>Objetivo / tipo</th><th class="n">Investimento</th><th class="n">Resultados na plataforma</th><th>Situação</th><th></th></tr></thead><tbody>${rows.map(o=>{const at=o.k==='m'?'data-mcamp':'data-gcamp';return `<tr><td>${esc(o.n)}</td><td class="sm">${esc(o.conta)}</td><td class="sm">${esc(o.obj)}</td><td class="n">${esc(money(o.sp,C))}</td><td class="n sm">${esc(o.r)}</td><td>${o.cl.inc?'<span class="tag t-won">considerada</span>':'<span class="tag t-lost">fora</span>'}<br><span class="sm mut">${esc(o.cl.why)}</span></td><td><button class="lnk" ${at}="${esc(o.id)}" data-mset="${o.cl.inc?'out':'in'}">${o.cl.inc?'Excluir':'Incluir'}</button>${o.cl.man?`<br><button class="lnk" ${at}="${esc(o.id)}" data-mset="">Voltar à regra</button>`:''}</td></tr>`}).join('')}</tbody></table></div></div>`}
 function metaBlock(a,b){const qm=qMan(a,b);const qe=qCount(a,b)+qm;const mq=metaPer(a,b,'q');
  if(!mq)return '<p class="mut">Sem metas cadastradas para a seleção.</p>'+geralNote();const p=qe/mq;const r=a<=som(NOW)+DAY&&b>=NOW-DAY&&a>=som(NOW)?ritmo():null;
- return `<p style="margin-top:10px"><span class="fig-n" style="font-size:30px;font-weight:900">${N(qe)}</span> <span class="mut">de ${N(mq)} previstos para o período · ${esc(scopeLabel())}</span></p><div class="meter" aria-label="Atingimento"><span style="width:${Math.min(100,p*100)}%;background:${p>=1?'var(--green)':'var(--blue)'}"></span></div><p class="sm"><b>${nf.format(Math.round(p*100))}% de atingimento</b>${qm?' <span class="mut">· inclui '+N(qm)+' vendas lançadas fora do CRM</span>':''}${qe!==K(a,b).qual?' <span class="mut">· segue a data da qualificação, por isso pode diferir um pouco do cartão na visão por entrada</span>':''}</p>`+
+ return `<div class="mg"><div><p style="margin-top:10px"><span class="fig-n mg-n">${N(qe)}</span> <span class="mut">de ${N(mq)} previstos para o período · ${esc(scopeLabel())}</span></p><div class="meter" aria-label="Atingimento"><span style="width:${Math.min(100,p*100)}%;background:${p>=1?'var(--green)':'var(--blue)'}"></span></div><p class="sm"><b>${nf.format(Math.round(p*100))}% de atingimento</b>${qm?' <span class="mut">· inclui '+N(qm)+' vendas lançadas fora do CRM</span>':''}${qe!==K(a,b).qual?' <span class="mut">· segue a data da qualificação, por isso pode diferir um pouco do cartão na visão por entrada</span>':''}</p>`+
   (r?`<div class="grid g2" style="margin-top:10px;gap:10px"><div><span class="l sm mut">Projeção para ${MES[new Date(NOW).getUTCMonth()]}</span><div class="fig-n" style="font-size:24px;font-weight:900">${N(r.proj)} <span class="sm mut" style="font-weight:700">${nf.format(Math.round(r.proj/r.mt*100))}% da meta de ${N(r.mt)}</span></div><span class="sm mut">no ritmo atual de ${nf1.format(r.ritmo)} por dia</span></div>
-  <div><span class="l sm mut">Para bater a meta</span><div class="fig-n" style="font-size:24px;font-weight:900">${r.falta?N(r.falta):'Meta batida'}</div><span class="sm mut">${r.falta?'faltam, cerca de '+nf1.format(r.porDia)+' por dia nos '+r.rest+' dias restantes':'já acima da meta do mês'}</span></div></div>`:'')+geralNote()+compQual(a,b)+
-  `<h3 style="margin-top:14px">Últimos 12 meses</h3>${leg([['Qualificados (CRM + RD Conversas)','var(--blue)'],['Vendas fora do CRM','color-mix(in srgb,var(--green) 55%,transparent)'],['Meta','var(--ink)',1]])}<div class="fig s" id="f-meta"></div>`}
+  <div><span class="l sm mut">Para bater a meta</span><div class="fig-n" style="font-size:24px;font-weight:900">${r.falta?N(r.falta):'Meta batida'}</div><span class="sm mut">${r.falta?'faltam, cerca de '+nf1.format(r.porDia)+' por dia nos '+r.rest+' dias restantes':'já acima da meta do mês'}</span></div></div>`:'')+geralNote()+(compQual(a,b)?`<details class="mg-d"><summary>De onde vêm os qualificados</summary>${compQual(a,b)}</details>`:'')+
+  `</div><div><h3>Últimos 12 meses</h3>${leg([['Qualificados (CRM + RD Conversas)','var(--blue)'],['Vendas fora do CRM','color-mix(in srgb,var(--green) 55%,transparent)'],['Meta','var(--ink)',1]])}<div class="fig s" id="f-meta"></div></div></div>`}
 // Composição: qualificados no RD Station CRM × no RD Conversas (Televendas), e quantos se repetem (mesma negociação).
 function compQual(a,b){if(!window.TV||!TV.pronto())return '';
  const crm=qList(a,b),ids=new Set(crm.map(d=>d.id)),tv=TV.qualificadosLista(a,b);
