@@ -122,3 +122,15 @@
 }
 .tv .tvbar{display:flex;flex-wrap:wrap;gap:8px 14px;justify-content:space-between;align-items:center;margin:0 0 8px}
 .tv #tv-tabs{position:static;margin:6px 0 14px}
+/* Identidade Plano Digna: navy #1c1868, royal #2a51a8, sky #3e9fff, lime #c1f336; Outfit + Figtree */
+.tv{--navy9:#1c1868;--royal:#2a51a8;--sky:#3e9fff;--lime:#c1f336;
+--bg:light-dark(#f4f6fc,#0e0c2e);--panel:light-dark(#ffffff,#18154a);--ink:light-dark(#1c1868,#eceefe);
+--mut:light-dark(#5a5f86,#a3a8d6);--line:light-dark(#e1e5f3,#2b2770);--soft:light-dark(#ebf0fb,#231f63);
+--blue:light-dark(#2a51a8,#6f97ff);--blue2:light-dark(#2a51a8,#9db8ff);--navy:light-dark(#1c1868,#9db8ff);font-family:Figtree,system-ui,sans-serif}
+.tv h1,.tv h2,.tv h3,.tv .card .v,.tv .brand,.tv #tv-tip b{font-family:Outfit,system-ui,sans-serif;letter-spacing:-.01em}
+.tv h1{font-weight:800}.tv h2,.tv h3{font-weight:700}
+.tv .card,.tv .box{border-radius:18px;box-shadow:0 1px 2px rgba(28,24,104,.05),0 6px 20px -12px rgba(28,24,104,.18)}
+.tv .card:hover{border-color:var(--sky)}
+.tv .fb,.tv .sel,.tv .chip,.tv .btn,.tv .seg{border-radius:999px}
+.tv .pill{background:var(--soft);color:var(--royal)}
+.tv .dot{background:var(--lime);box-shadow:0 0 0 2px var(--navy9)}

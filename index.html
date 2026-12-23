@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>BI Comercial · Grupo Digna</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@700;800;900&family=Nunito+Sans:opsz,wght@6..12,400;6..12,600;6..12,700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: painel de trabalho, claro e direto, cada número com sua regra visível
    IDEA: o quadro de acompanhamento do televendas, com filtros sempre à vista
    PICTURE: cartões clicáveis e o gráfico de entrada, qualificação e vendas no topo
-   COLOUR and TYPE: azul Digna #1694D2 dominante, cinza andamento, vermelho perda, verde ganho; Nunito arredondada
+   COLOUR and TYPE: identidade Plano Digna (navy #1c1868, royal #2a51a8, lime #c1f336), cinza andamento, vermelho perda, verde ganho; Outfit + Figtree
    LAYOUT: barra fixa de contexto e filtros, abas, telas em grade fluida que empilham abaixo de 600px */
 :root{color-scheme:light dark;
 --bg:light-dark(#f3f7fa,#0d1820);--panel:light-dark(#ffffff,#13232d);--ink:light-dark(#0f2a3d,#e4eef4);--mut:light-dark(#587083,#93a9b8);
@@ -19,8 +19,8 @@
 --warn:light-dark(#fff4d6,#3a2f10);--warnink:light-dark(#7a5600,#f2cf73)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,.fig-n{font-family:Nunito,system-ui,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.fig-n{font-family:Outfit,system-ui,sans-serif}
 h1{font-size:clamp(24px,3.2vw,34px);line-height:1.1;margin:0 0 6px;font-weight:900;text-wrap:balance}
 h2{font-size:19px;margin:0 0 4px;font-weight:800}
 h3{font-size:15px;margin:0 0 8px;font-weight:800}
@@ -32,7 +32,7 @@ button{cursor:pointer}
 .top{background:var(--panel);border-bottom:1px solid var(--line);z-index:20}
 @media(min-width:900px){.top{position:sticky;top:0}}
 .bar1{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:10px max(3vw,14px)}
-.brand{display:flex;align-items:center;gap:10px;font-family:Nunito,system-ui,sans-serif;font-weight:900;font-size:18px}
+.brand{display:flex;align-items:center;gap:10px;font-family:Outfit,system-ui,sans-serif;font-weight:900;font-size:18px}
 .brand svg{width:32px;height:32px;flex:none}
 .brand span{font-weight:700;color:var(--mut);font-size:14px}
 .ctx{display:flex;flex-wrap:wrap;gap:6px;flex:1}
@@ -75,9 +75,9 @@ a.card{color:inherit;text-decoration:none}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;text-align:left;display:flex;flex-direction:column;gap:2px;min-height:112px;transition:border-color .15s,transform .15s}
 .card:hover{border-color:var(--blue);transform:translateY(-1px)}
 .card .l{font-size:13px;color:var(--mut);font-weight:700}
-.card .v{font-family:Nunito,system-ui,sans-serif;font-weight:900;font-size:clamp(22px,2.4vw,28px);line-height:1.15;white-space:nowrap}
+.card .v{font-family:Outfit,system-ui,sans-serif;font-weight:900;font-size:clamp(22px,2.4vw,28px);line-height:1.15;white-space:nowrap}
 .card .v.na{font-size:16px;color:var(--mut);font-weight:800;white-space:normal}
-.card .vx{font-size:13.5px;font-weight:700;color:var(--blue2)}.card .vx b{font-family:Nunito,system-ui,sans-serif;font-size:17px;font-weight:900}
+.card .vx{font-size:13.5px;font-weight:700;color:var(--blue2)}.card .vx b{font-family:Outfit,system-ui,sans-serif;font-size:17px;font-weight:900}
 .card .s{font-size:12.5px;color:var(--mut)}
 .dl{font-size:12.5px;font-weight:700;white-space:nowrap}
 .up{color:var(--green)}.dn{color:var(--red)}.eq{color:var(--mut)}
@@ -143,13 +143,60 @@ th.sort{cursor:pointer}
 .foot{font-size:12.5px;color:var(--mut);margin-top:22px}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:9em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:8.5em;margin-inline-start:-9em;white-space:normal;color:var(--mut);font-size:12px}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){.card{transition:none}}
+
+/* Identidade Plano Digna (design system "Digna", campanha Caruaru):
+   navy #1c1868 base, royal #2a51a8 dados, sky #3e9fff apoio, lime #c1f336 destaque.
+   Títulos em Outfit (no lugar de Altone), texto em Figtree (no lugar de Bunday Clean). Cards com raio 18px, controles em pílula. */
+:root,.tv{--navy9:#1c1868;--royal:#2a51a8;--sky:#3e9fff;--lime:#c1f336;
+--bg:light-dark(#f4f6fc,#0e0c2e);--panel:light-dark(#ffffff,#18154a);--ink:light-dark(#1c1868,#eceefe);--ink2:light-dark(#1c1868,#d6daf8);
+--mut:light-dark(#5a5f86,#a3a8d6);--line:light-dark(#e1e5f3,#2b2770);--soft:light-dark(#ebf0fb,#231f63);
+--blue:light-dark(#2a51a8,#6f97ff);--blue2:light-dark(#2a51a8,#9db8ff)}
+body,.tv{font-family:Figtree,system-ui,sans-serif}
+h1,h2,h3,.fig-n,.card .v,.brand{font-family:Outfit,system-ui,sans-serif;letter-spacing:-.01em}
+h1{font-weight:800}h2,h3{font-weight:700}
+.top{background:var(--navy9);color:#fff;border-bottom:0;box-shadow:inset 0 -5px 0 var(--lime)}
+.top .brand{color:#fff;font-weight:700;font-size:19px;gap:14px}
+.top .brand img{height:34px;width:auto;display:block}
+.top .brand .sep{width:1px;height:28px;background:rgba(255,255,255,.3)}
+.top .brand span{color:#c9cdf2;font-weight:500}
+.top .pill{background:var(--lime);color:var(--navy9);font-weight:700}
+.top .pill.gr{background:transparent;border-color:rgba(255,255,255,.35);color:#fff}
+.top .fresh{color:#c9cdf2}.top .dot{background:var(--lime)}
+.top .lnk{color:var(--lime)}.top .lnk:hover{background:rgba(255,255,255,.1)}
+.top .dates{color:#c9cdf2}
+.top .fb,.top .sel,.top .datei,.top .seg,.top .pop{color:#1c1868;border-color:transparent}
+.fb,.sel,.datei,.seg,.search,.btn,.chip{border-radius:999px}
+.top .fb.on{background:#ebf0fb;box-shadow:0 0 0 2px var(--lime)}
+.seg button.on,.top .seg button.on{background:var(--navy9);color:#fff}
+.top .seg button.on{background:var(--lime);color:var(--navy9)}
+.tabs{border-top:1px solid rgba(255,255,255,.14);padding-bottom:5px}
+.tabs a{color:#c9cdf2;border-bottom-width:4px}
+.tabs a:hover{color:#fff}
+.tabs a.on{color:#fff;border-color:var(--lime)}
+.card,.box{border-radius:18px;border-color:var(--line);box-shadow:0 1px 2px rgba(28,24,104,.05),0 6px 20px -12px rgba(28,24,104,.18)}
+.card:hover{border-color:var(--sky);transform:translateY(-2px)}
+.card .l{color:var(--mut);font-weight:600}
+.card .v{color:var(--ink);font-weight:800}
+.btn.pr,.chip.on{background:var(--royal);border-color:var(--royal);color:#fff}
+.meter{height:18px;border-radius:999px}.meter span{background:linear-gradient(90deg,var(--royal),var(--sky));border-radius:999px}
+#ov-meta{--blue:var(--lime);--blue2:var(--lime);--ink:#fff;--mut:#c9cdf2;--line:rgba(255,255,255,.16);--soft:rgba(255,255,255,.14);--grey:rgba(255,255,255,.4);background:linear-gradient(135deg,var(--navy9),var(--royal));color:#fff;border:0;position:relative;overflow:hidden}
+#ov-meta::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--lime)}
+#ov-meta .mut,#ov-meta th,#ov-meta .sm{color:#c9cdf2}
+#ov-meta a{color:var(--lime)}
+#ov-meta td,#ov-meta th{border-color:rgba(255,255,255,.16)}
+#ov-meta tr.tot td{border-top-color:var(--lime)}
+#ov-meta .meter{background:rgba(255,255,255,.16)}#ov-meta .meter span{background:var(--lime)}
+#ov-meta .leg{color:#c9cdf2}
+#ov-meta .fig text{fill:#c9cdf2}
+.note{border-radius:14px;border-left:5px solid var(--lime)}
+.tag{border-radius:999px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');c.dataset.l=t&&t.rows[0]&&t.rows[0].cells[i]?t.rows[0].cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <header class="top">
   <div class="bar1">
-    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1694D2"/><path d="M9 8h7a8 8 0 0 1 0 16H9z" fill="#fff"/><circle cx="16" cy="16" r="3.2" fill="#1694D2"/></svg>BI Comercial <span>Grupo Digna</span></div>
+    <div class="brand"><img src="assets/digna-logo-branco.svg" alt="Digna" width="49" height="34"><i class="sep" aria-hidden="true"></i>BI Comercial <span>Grupo Digna</span></div>
     <div class="ctx" id="ctx" aria-live="polite"></div>
     <div class="fresh" id="fresh"></div>
   </div>
@@ -159,8 +206,8 @@ th.sort{cursor:pointer}
 </header>
 <main id="main"></main>
 <div id="tip" role="tooltip"></div>
-<link rel="stylesheet" href="televendas/televendas.css?v=202612231830">
-<script src="televendas/televendas.js?v=202612231830"></script>
+<link rel="stylesheet" href="televendas/televendas.css?v=202612231930">
+<script src="televendas/televendas.js?v=202612231930"></script>
 <script>
 {
 /* ================= utilidades ================= */
