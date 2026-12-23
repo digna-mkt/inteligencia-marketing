@@ -245,8 +245,8 @@ h1{font-size:clamp(22px,2.3vw,28px)}
 </header>
 <main id="main"></main>
 <div id="tip" role="tooltip"></div>
-<link rel="stylesheet" href="televendas/televendas.css?v=202612232010">
-<script src="televendas/televendas.js?v=202612232010"></script>
+<link rel="stylesheet" href="televendas/televendas.css?v=202612232100">
+<script src="televendas/televendas.js?v=202612232100"></script>
 <script>
 {
 /* ================= utilidades ================= */
@@ -464,7 +464,7 @@ function renderTop(){const [a,b]=range();const vf=visFun();
   `<button class="fb ${nm?'on':''}" id="morebtn" aria-expanded="${S.more}"><b>Mais filtros${nm?' ('+nm+')':''}</b></button>`+
   (Object.values(S.f).some(s=>s.size)?`<button class="lnk" id="clear">Limpar filtros</button>`:'');
  const more=$('#more');more.hidden=!S.more;more.innerHTML=MORE.map(msb).join('');
- $('#tabs').innerHTML=TABS.map(([id,t])=>`<a href="#${id}" class="${S.tab===id?'on':''}">${t}</a>`).join('')}
+ $('#tabs').innerHTML=TABS.map(([id,t])=>`<a href="#${id}" class="${S.tab===id?'on':''}">${id==='televendas'&&S.f.marca.size===1&&S.f.marca.has('pp')?'SDR':t}</a>`).join('')}
 function staleCls(){return (STATUS&&STATUS.ok===false)||NOW-GEN>3*3600e3?'w':''}
 function freshHtml(){return `<span><span class="dot ${staleCls()}"></span>RD CRM ${esc(fDT(GEN))}${NOW-GEN>3*3600e3?' · desatualizado':' · a cada hora'}</span><span><span class="dot ${MA&&MST&&MST.ok!==false?'':'w'}"></span>Meta ${MST&&MST.at?esc(fDT(MST.at-OFF)):'pendente'} </span><span><span class="dot ${GA&&GA.ok!==false?'':'w'}"></span>Google ${GA&&GA.info&&GA.info.atualizado_em?esc((x=>x.slice(8,10)+'/'+x.slice(5,7)+'/'+x.slice(0,4)+' '+x.slice(11,16))(GA.info.atualizado_em)):'pendente'}</span><span>Histórico de etapas desde ${esc(fD(HIST))}</span>`}
 let MIND=Date.UTC(2015,0,1);
@@ -518,7 +518,21 @@ const TIPK={leads:'Negócios criados no CRM no período mais os contatos novos q
  tq:'Qualificados no CRM ÷ negócios criados.',and:'Negócios ainda abertos no CRM.',vend:'Negócios ganhos no funil Venda de plano do CRM, mais as vendas lançadas fora do CRM.',tv:'Vendas (funil Venda de plano, incluindo as lançadas fora do CRM) ÷ todos os leads: negócios criados no CRM mais os contatos novos que procuraram o Televendas no RD Conversas e não têm negócio no CRM.',perd:'Negócios perdidos no CRM.',
  inv:'Fonte: Meta Ads e Google Ads. Valor investido no período.',cpl:'Investimento ÷ leads: negócios de mídia paga no CRM somados aos contatos novos que procuraram o Televendas no RD Conversas e ainda não têm negócio no CRM.',qint:'Soma dos qualificados no RD Station CRM com os qualificados no RD Conversas que não têm negócio qualificado no CRM. Cada lead conta uma vez.',cpq:'Investimento em Meta + Google ÷ leads qualificados no funil Venda de plano do CRM somados aos qualificados no RD Conversas, sem contar duas vezes quem está nos dois. Todo qualificado conta como digital.',cmv:'Investimento em Meta + Google ÷ vendas atribuídas ao marketing digital. Toda venda de plano novo (ganha no funil Venda de plano) conta como digital.'};
 VIEWS['origem-conversas']=()=>{const [a,b]=range();const el=document.createElement('div');main.appendChild(el);if(!window.TV)return;TV.montar(el,{base:'televendas/',data:'data/',periodo:[a,b],tab:'origem'})};
-VIEWS['televendas']=()=>{const [a,b]=range();const el=document.createElement('div');main.appendChild(el);if(!window.TV){el.innerHTML='<div class="empty">Não foi possível carregar o Televendas.</div>';return}TV.montar(el,{base:'televendas/',data:'data/',periodo:[a,b]})};
+// Parque da Paz: no lugar do Televendas, o RD Conversas só do SDR (atendente Ingridy).
+let SDRJ=null;
+function sdrView(a,b){const el=document.createElement('div');main.appendChild(el);
+ if(!SDRJ){el.innerHTML='<div class="empty">Carregando as conversas do SDR…</div>';fetch('televendas/sdr.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw 0;return r.json()}).then(j=>{SDRJ=j;renderView()}).catch(()=>{el.innerHTML='<div class="empty">As conversas do SDR ainda não foram publicadas.</div>'});return}
+ const dia=r=>Date.UTC(+r.d.slice(6),+r.d.slice(3,5)-1,+r.d.slice(0,2));
+ const l=SDRJ.registros.filter(r=>{const t=dia(r);return t>=a-(a%DAY)&&t<b});
+ const seu=l.filter(r=>r.a),tm=seu.filter(r=>r.ini==='time'),cl=seu.filter(r=>r.ini==='cliente'||r.ini==='bot'),resp=tm.filter(r=>r.r),sem=l.length-seu.length;
+ const c=(t,v,sub)=>`<div class="card" style="cursor:default"><div class="l">${t}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
+ const dias=new Map();seu.forEach(r=>{const x=dias.get(r.d)||{t:0,c:0};r.ini==='time'?x.t++:x.c++;dias.set(r.d,x)});
+ const ord=[...dias].sort((x,y)=>dia({d:y[0]})-dia({d:x[0]}));
+ el.innerHTML=`<h1>SDR Parque da Paz: ${N(seu.length)} conversas de ${esc(SDRJ.atendente)} no período</h1>
+ <p class="mut">Fonte: RD Conversas, setor do SDR. Cada contato conta uma vez por dia. Coletado de ${SDRJ.inicio.split('-').reverse().join('/')} a ${SDRJ.fim.split('-').reverse().join('/')}, atualizado em ${esc(SDRJ.gerado_em)}.</p>
+ <div class="cards">${c('Conversas de Ingridy',N(seu.length),'contatos por dia')}${c('Abertas por Ingridy',N(tm.length),'ela mandou a primeira mensagem do dia')}${c('Responderam',tm.length?Math.round(resp.length/tm.length*100)+'%':'—',N(resp.length)+' de '+N(tm.length)+' abordagens')}${c('O cliente procurou',N(cl.length),'primeira mensagem do cliente ou do bot')}${c('Sem atendente',N(sem),'só bot, ninguém assumiu')}</div>
+ <div class="box" style="margin-top:14px"><h2>Por dia</h2>${ord.length?`<div class="scroll"><table><thead><tr><th>Dia</th><th class="n">Abertas por Ingridy</th><th class="n">Cliente procurou</th><th class="n">Total</th></tr></thead><tbody>${ord.map(([d,x])=>`<tr><td>${d}</td><td class="n">${N(x.t)}</td><td class="n">${N(x.c)}</td><td class="n">${N(x.t+x.c)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">Sem conversas no período escolhido.</p>'}</div>`}
+VIEWS['televendas']=()=>{const [a,b]=range();if(S.f.marca.size===1&&S.f.marca.has('pp'))return sdrView(a,b);const el=document.createElement('div');main.appendChild(el);if(!window.TV){el.innerHTML='<div class="empty">Não foi possível carregar o Televendas.</div>';return}TV.montar(el,{base:'televendas/',data:'data/',periodo:[a,b]})};
 VIEWS['visao-geral']=()=>{if(window.TV&&!TV.pronto())TV.preparar({base:'televendas/',data:'data/'}).then(()=>{if(S.tab==='visao-geral')renderView()});const [a,b]=range(),cr=crange(a,b);const k=K(a,b),c=cr?K(cr[0],cr[1],S.mode==='entrada'?Math.min(NOW,cr[1]+(NOW-b)):cr[1]):null;const ev=S.mode==='eventos';
  const mq=metaPer(a,b,'q');const qInt=qCount(a,b)+qMan(a,b);const pq=mq?qInt/mq:null;
  const cards=[
