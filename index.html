@@ -744,7 +744,7 @@ function vmSection(){const L=vmList().slice().sort((x,y)=>y.d.localeCompare(x.d)
   <label class="sm">Observação <input type="text" id="vm-obs" maxlength="80" placeholder="opcional" style="max-width:200px"></label>
   <button class="btn pr" id="vm-add">Adicionar</button></div>
  <div class="scroll"><table class="stack"><thead><tr><th>Data</th><th>Funil</th><th class="n">Vendas</th><th>Origem</th><th>Observação</th><th></th></tr></thead><tbody>${L.map(v=>`<tr><td>${esc(fD(fromIso(v.d)))}</td><td>${esc(FI[v.f]?FI[v.f].n:v.f)}</td><td class="n">${N(v.n)}</td><td>${esc(VM_ORIG[v.o||''])}</td><td>${esc(v.obs||'')}</td><td><button class="lnk" data-vmdel="${esc(v.id)}">Remover</button></td></tr>`).join('')||'<tr><td colspan="6" class="mut">Nenhuma venda lançada.</td></tr>'}</tbody></table></div>
- <p class="sm mut" style="margin-top:8px">Os lançamentos ficam salvos neste navegador na hora. Para o time inteiro ver, clique em <b>Copiar configuração</b> no topo desta tela e cole em <a href="https://github.com/myllenafflavia/bi-digna/edit/main/config.json" target="_blank" rel="noopener">config.json no GitHub</a>, ou me mande os números que eu publico.</p></div>`}
+ <p class="sm mut" style="margin-top:8px">Os lançamentos ficam salvos neste navegador na hora. Para o time inteiro ver, clique em <b>Copiar configuração</b> no topo desta tela e cole em <a href="https://github.com/digna-mkt/inteligencia-marketing/edit/main/config.json" target="_blank" rel="noopener">config.json no GitHub</a>, ou me mande os números que eu publico.</p></div>`}
 VIEWS['configuracoes']=()=>{const mk=S.cfgM;const months=[];for(let t=addM(som(NOW),-12);t<=addM(som(NOW),12);t=addM(t,1))months.push(ym(t));
  main.innerHTML=head('Configurações','As mudanças valem na hora neste navegador. Para valer para todo o time, copie a configuração e cole no arquivo config.json do repositório.')+
  `<p><button class="btn pr" id="cfgcopy">Copiar configuração (config.json)</button> <button class="btn" id="reset">Voltar ao config.json publicado</button> <span class="sm mut" id="cfgmsg" aria-live="polite">Origem atual: ${esc(CFG_SRC)}.</span></p>
@@ -770,7 +770,7 @@ const isMetaO=o=>META_ORIG.test(o||'');
 const isSaleF=f=>!!(FI[f]&&/^venda de plano$/i.test(FI[f].n.trim()));
 const NC_LABEL={m:'Meta Ads',g:'Google Ads',p:'Mídia paga (canal não informado)',n:'Não paga','':'Sem informação na anotação'};
 const saleMeta=d=>d.nc?(d.nc==='m'||d.nc==='p'):isMetaO(d.o);
-const ACT_URL='https://github.com/myllenafflavia/bi-digna/actions/workflows/sync-meta.yml';
+const ACT_URL='https://github.com/digna-mkt/inteligencia-marketing/actions/workflows/sync-meta.yml';
 const guessMB=n=>/parque/i.test(n)?'pp':/plano/i.test(n)?'pd':/grupo/i.test(n)?'*':'ou';
 const MB_LABEL={pd:'Plano Digna',pp:'Parque da Paz','*':'Grupo (todas as operações)',ou:'Fora do RD'};
 const mAccts=()=>MA?Object.keys(MA):[];
@@ -892,7 +892,7 @@ function gTot(rows){const t={sp:0,im:0,cl:0,cv:0,acv:0};for(const x of rows){t.s
 function gAgg(rows){const m=new Map;for(const x of rows){let o=m.get(x[0]);if(!o){o={id:x[0],sp:0,im:0,cl:0,cv:0};m.set(x[0],o)}o.sp+=x[1]/100;o.im+=x[2];o.cl+=x[3];o.cv+=x[4]}return [...m.values()].sort((x,y)=>y.sp-x.sp)}
 /* investimento do Google que entra nas telas do RD */
 function gSpendRD(a,b){if(!GA)return null;const f=gFun();if(!f)return null;if(S.f.funil.size&&!S.f.funil.has(f))return null;if(S.f.marca.size&&!S.f.marca.has(FI[f].m))return null;return {v:gTot(gRows(a,b)).sp,f}}
-const G_ACT='https://github.com/myllenafflavia/bi-digna/actions/workflows/sync-rd.yml';
+const G_ACT='https://github.com/digna-mkt/inteligencia-marketing/actions/workflows/sync-rd.yml';
 
 VIEWS['google']=()=>{if(!GA||!GA.days){main.innerHTML=head('Google Ads ainda não conectado','Cole o script da pasta <code>google-ads-script</code> no Google Ads, publique a planilha como CSV e salve o link no segredo <code>GOOGLE_ADS_CSV_URL</code>. O passo a passo está no README.');return}
  const [a,b]=range();const C=(GA.info&&GA.info.moeda)||'BRL';const all=!!S.gall;const rows=gRows(a,b,all);const T=gTot(rows);const exSp=gTot(gRows(a,b,true)).sp-gTot(gRows(a,b)).sp;
