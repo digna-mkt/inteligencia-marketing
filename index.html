@@ -248,8 +248,8 @@ h1{font-size:clamp(22px,2.3vw,28px)}
 </header>
 <main id="main"></main>
 <div id="tip" role="tooltip"></div>
-<link rel="stylesheet" href="televendas/televendas.css?v=202612232200">
-<script src="televendas/televendas.js?v=202612232200"></script>
+<link rel="stylesheet" href="televendas/televendas.css?v=202612281900">
+<script src="televendas/televendas.js?v=202612281900"></script>
 <script>
 {
 /* ================= utilidades ================= */
@@ -316,7 +316,8 @@ function deriveQ(){for(const d of D){d.qa=null;d.qf=null;for(const e of d.h){con
   if(d.qa==null&&d.st==='won'&&cfg.qual[d.cf]>=0){d.qa=d.ca;d.qf=d.cf}
   // Desqualificações manuais: negociações que entraram direto na etapa de negociação por automação não contam como qualificadas.
   if(d.qa!=null&&d.cp!=null){const n=CI[d.cp]&&CI[d.cp].n;for(const x of DESQ)if(n===x.camp&&d.qa>=x.de&&d.qa<x.ate){d.qa=null;d.qf=null;d.desq=x.motivo;break}}
-  d.qi=!d.hh&&d.qa!=null}}
+  d.qi=!d.hh&&d.qa!=null}TVX=null}
+let TVX=null,TVXD=null;
 const DESQ=[{camp:'[Digna - CRM] Digna Pet',de:Date.UTC(2026,10,1),ate:Date.UTC(2026,11,1),motivo:'Automação do Pet (inserida direto em Negociação)'}];
 /* vendas registradas fora do RD (lançadas pela equipe) */
 const VM_ORIG={meta:'Meta Ads',outra:'Outra origem','':'Origem não informada'};
@@ -329,7 +330,7 @@ const meta=(f,k)=>Object.assign({q:0,v:0},cfg.metas[f+'|'+k]||{});
 const orc=(m,k)=>cfg.orc[m+'|'+k]||0;
 /* ================= estado ================= */
 const TABS=[['visao-geral','Visão geral'],['televendas','Televendas'],['origem-conversas','Origem das conversas'],['funil','Funil'],['qualificacao','Qualificação'],['perdas','Perdas'],['midia','Origens e campanhas'],['meta','Meta Ads'],['google','Google Ads'],['detalhamento','Detalhamento'],['configuracoes','Configurações']];
-const S={tab:'visao-geral',mode:'entrada',per:'mes',cf:null,ct:null,cmp:'ant',ccf:null,cct:null,gran:'auto',ff:null,tp:null,distP:false,drill:'leads',dq:'',dsort:{k:'c',d:-1},dpage:0,open:null,more:false,macc:new Set,mall:false,mlev:'campaign',mpc:null,mps:null,mpcn:'',mpsn:'',cfgM:ym(NOW),
+const S={tab:'visao-geral',mode:'eventos',per:'mes',cf:null,ct:null,cmp:'ant',ccf:null,cct:null,gran:'auto',ff:null,tp:null,distP:false,drill:'leads',dq:'',dsort:{k:'c',d:-1},dpage:0,open:null,more:false,macc:new Set,mall:false,mlev:'campaign',mpc:null,mps:null,mpcn:'',mpsn:'',cfgM:ym(NOW),
  f:{marca:new Set(['pd']),funil:new Set,owner:new Set,origem:new Set,camp:new Set,etapa:new Set,status:new Set,motivo:new Set,praca:new Set}};
 const FL={marca:'Marca',funil:'Funil',owner:'Responsável',origem:'Origem',camp:'Campanha',etapa:'Etapa',status:'Status',motivo:'Motivo de perda',praca:'Praça'};
 const MORE=['owner','origem','camp','etapa','status','motivo','praca'];
@@ -357,7 +358,8 @@ function range(){const n=NOW;let a,b=n;
 function crange(a,b){if(S.cmp==='none')return null;
  if(S.cmp==='yoy'){const sh=t=>{const d=new Date(t);return Date.UTC(d.getUTCFullYear()-1,d.getUTCMonth(),d.getUTCDate(),d.getUTCHours(),d.getUTCMinutes())};return [sh(a),sh(b)]}
  if(S.cmp==='custom'){const x=S.ccf,y=S.cct;if(x==null||y==null)return null;return [x,y+DAY]}
- if(S.per==='mes'||S.per==='mesant'){const pa=addM(a,-1);return [pa,Math.min(pa+(b-a),a)]}
+ // mês fechado compara com o mês anterior inteiro; mês em curso, com os mesmos dias do anterior
+ if(a===som(a)&&(b===addM(a,1)||S.per==='mes')){const pa=addM(a,-1);return [pa,b===addM(a,1)?a:Math.min(pa+(b-a),a)]}
  if(S.per==='ano'){const sh=t=>{const d=new Date(t);return Date.UTC(d.getUTCFullYear()-1,d.getUTCMonth(),d.getUTCDate(),d.getUTCHours())};return [sh(a),sh(b)]}
  return [a-(b-a),a]}
 function plabel(a,b){const d=new Date(a);if(S.per==='mes'||S.per==='mesant')return MES[d.getUTCMonth()]+' de '+d.getUTCFullYear()+(b>=NOW-1?' (até '+fDs(NOW)+')':'');
@@ -378,18 +380,15 @@ function passD(d){const f=S.f;
  if(f.praca.size&&!f.praca.has(d.pr))return false;return true}
 const SEL=()=>SELC||(SELC=D.filter(passD));
 const uniq=a=>new Set(a.map(d=>d.cid)).size;
-const qualScope=()=>(S.f.funil.size||S.f.marca.size)?null:metaScope();
+const qualScope=()=>metaScope();
 const scopeName=sc=>sc?[...sc].map(f=>FI[f]?FI[f].n:f).join(', '):'funis selecionados';
-function K(a,b,asOf){const X=asOf||NOW;const sel=SEL(),ev=S.mode==='eventos';const ent=sel.filter(d=>d.c>=a&&d.c<b);
- const qd=d=>d.qa!=null&&d.qa<X,cl=(d,st)=>d.st===st&&d.ca<X,op=d=>d.c<X&&!(d.ca!=null&&d.ca<X);
- const q=ev?sel.filter(d=>d.qa!=null&&d.qa>=a&&d.qa<b):ent.filter(qd);
- const w=(ev?sel.filter(d=>d.st==='won'&&d.ca>=a&&d.ca<b):ent.filter(d=>cl(d,'won'))).filter(d=>isSaleF(d.cf));
- const l=ev?sel.filter(d=>d.st==='lost'&&d.ca>=a&&d.ca<b):ent.filter(d=>cl(d,'lost'));
- const o=ev?sel.filter(op):ent.filter(op);
- const att=x=>x.filter(d=>d.cp);const lm=att(ent),qm=att(q),wm=att(w);const sp=metaSpendRD(a,b);const mo=x=>x.filter(d=>isPaidO(d.o)&&sp.fs&&d.fs.some(f=>sp.fs.has(f)));const lmo=mo(ent),qmo=q.filter(d=>/venda de plano/i.test((FI[d.qf||d.cf]&&FI[d.qf||d.cf].n)||'')),wmo=w.filter(d=>salePaid(d)&&sp.fs&&sp.fs.has(d.cf));const cost=n=>sp.v==null||!n?null:sp.v/n;
- const qs=qualScope();const qS=qs?q.filter(d=>qs.has(d.qf)):q;const eS=qs?ent.filter(d=>d.fs.some(f=>qs.has(f))):ent;const qMn=manual(a,b,qs).n;
- return {a,b,ent,q,w,l,o,lm,qm,wm,qs,qS,qMn,leads:ent.length,cont:uniq(ent),qual:qS.length+qMn,qualRD:qS.length,tq:ev?null:ratio(qS.length,eS.length),and:o.length,vend:w.length,tv:ev?null:ratio(w.length,ent.length),perd:l.length,
-  lmo,qmo,wmo,inv:sp.v,invM:sp.vm,invG:sp.vg,why:sp.why,cpq:cost(qmo.length+tvExtra(a,b)),qtv:tvExtra(a,b),ltv:tvLeads(a,b,lmo),cpl:cost(lmo.length+tvLeads(a,b,lmo)),man:manual(a,b),cmv:cost(wmo.length+manual(a,b,sp.fs).meta),wmoT:wmo.length+manual(a,b,sp.fs).meta,flag:[],qinf:q.filter(d=>d.qi).length}}
+/* Regra única do BI: cada fato conta na data em que aconteceu (entrada, qualificação, venda, perda). Toda tela usa K ou as mesmas funções de base. */
+function K(a,b,asOf){const X=asOf||NOW;const sel=SEL(),inn=t=>t!=null&&t>=a&&t<b;const ent=sel.filter(d=>inn(d.c));
+ const qs=qualScope(),q=qList(a,b),w=sel.filter(d=>d.st==='won'&&inn(d.ca)&&isSaleF(d.cf)),l=sel.filter(d=>d.st==='lost'&&inn(d.ca)),o=sel.filter(d=>d.c<X&&!(d.ca!=null&&d.ca<X));
+ const sp=metaSpendRD(a,b),spQ=qs?metaSpendRD(a,b,qs):sp;const lmo=ent.filter(d=>isPaidO(d.o)&&d.fs.some(f=>sp.fs.has(f))),wmo=w.filter(d=>salePaid(d)&&sp.fs.has(d.cf));
+ const cost=(n,x)=>{const v=(x||sp).v;return v==null||!n?null:v/n};const man=manual(a,b),qMn=manual(a,b,qs).n,qtv=tvExtra(a,b),ltv=tvLeads(a,b),qual=q.length+qMn,wmoT=wmo.length+manual(a,b,sp.fs).meta;
+ return {a,b,ent,q,w,l,o,qs,qMn,leads:ent.length,cont:uniq(ent),qual,qualRD:q.length,qtv,ltv,qTot:qual+qtv,lTot:ent.length+ltv,tx:ratio(qual+qtv,ent.length+ltv),and:o.length,vend:w.length,perd:l.length,
+  lmo,wmo,wmoT,man,inv:sp.v,invM:sp.vm,invG:sp.vg,why:sp.why,cpq:cost(qual+qtv,spQ),cpl:cost(lmo.length+ltv),cmv:cost(wmoT),qinf:q.filter(d=>d.qi).length}}
 function buckets(a,b){let g=S.gran;const span=(b-a)/DAY;if(g==='hora'&&span>3)g='dia';if(g==='auto')g=span<=2?'hora':span<=35?'dia':span<=130?'semana':'mes';const out=[];
  if(g==='hora'){for(let t=a-(a%3600e3);t<b;t+=3600e3)out.push({a:Math.max(t,a),b:Math.min(t+3600e3,b),l:p2(new Date(t).getUTCHours())+'h'+(span>1?' '+fDs(t):'')})}
  else if(g==='dia'){for(let t=sod(a);t<b;t+=DAY)out.push({a:Math.max(t,a),b:Math.min(t+DAY,b),l:fDs(t)})}
@@ -407,9 +406,16 @@ const qAll=(t,e)=>qCount(t,e)+qMan(t,e);
 const qList=(t,e)=>{const sc=metaScope();return SEL().filter(d=>d.qa!=null&&d.qa>=t&&d.qa<e&&(!sc||sc.has(d.qf)))};
 // Meta de qualificados: CRM + RD Conversas (Televendas, funil Venda de plano), sem repetir a mesma negociação.
 const VDP=()=>{const f=FUN.find(x=>/venda de plano/i.test(x.name||x.n||''));return f&&f.id};
-function tvExtra(t,e){if(!window.TV||!TV.pronto())return 0;const v=VDP(),sc=metaScope();if(!v||(sc&&!sc.has(v))||(typeof visFun==='function'&&!visFun().some(f=>f.id===v)))return 0;
- const ids=new Set(qList(t,e).map(d=>d.id));return TV.qualificadosLista(t,e).filter(n=>!n||!ids.has(n)).length}
-function tvLeads(t,e,lmo){if(!window.TV||!TV.pronto()||!TV.leadsNovos)return 0;const v=VDP(),sc=metaScope();if(!v||(sc&&!sc.has(v))||(typeof visFun==='function'&&!visFun().some(f=>f.id===v)))return 0;const ids=new Set(SEL().map(d=>d.id));return TV.leadsNovos(t,e).filter(n=>!n||!ids.has(n)).length}
+// Cada lead conta uma vez no BI inteiro: se o negócio qualificou no CRM (em qualquer data) vale o CRM; senão vale a primeira conversa qualificada.
+function tvBase(){if(!window.TV||!TV.pronto())return null;if(TVX&&TVXD===D)return TVX;const by=new Map(D.map(d=>[d.id,d]));
+ const um=(l,fora)=>{const v=new Set;return l.slice().sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:0).filter(x=>{if(!x.n)return true;if(v.has(x.n)||fora(by.get(x.n)))return false;v.add(x.n);return true}).map(x=>({t:fromIso(x.d),deal:x.n?by.get(x.n)||null:null}))};
+ TVXD=D;return TVX={q:um(TV.lista('q'),d=>d&&d.qa!=null),l:um(TV.lista('l'),d=>!!d)}}
+// Filtros do CRM (responsável, campanha, origem...) só alcançam conversas que têm negócio; as sem negócio saem da conta quando há filtro desses.
+const leadFilt=()=>['owner','origem','camp','etapa','status','motivo','praca'].some(k=>S.f[k].size);
+function tvConta(k,a,b){const B=tvBase(),v=VDP(),sc=metaScope();if(!B||!v||(sc&&!sc.has(v))||!visFun().some(f=>f.id===v))return 0;const lf=leadFilt();
+ return B[k].filter(x=>x.t>=sod(a)&&x.t<b&&(x.deal?passD(x.deal):!lf)).length}
+const tvExtra=(a,b)=>tvConta('q',a,b);
+const tvLeads=(a,b)=>tvConta('l',a,b);
 const qCount=(t,e)=>qList(t,e).length+tvExtra(t,e);
 const scopeLabel=()=>{const sc=metaScope();return sc?[...sc].map(f=>FI[f]?FI[f].n:f).join(', '):'todas as operações'};
 const geralNote=()=>!noFilt()&&Object.keys(cfg.metaGeral||{}).length?'<p class="sm mut">A meta geral vale para todas as operações juntas, sem filtros. Com filtros, aparecem só as metas cadastradas por funil.</p>':'';
@@ -454,7 +460,7 @@ const dlt=(v,c,inv,fmt)=>{if(v==null||c==null||!isFinite(v)||!isFinite(c))return
 
 /* ================= cabeçalho e filtros ================= */
 function renderTop(){const [a,b]=range();const vf=visFun();
- $('#ctx').innerHTML=`<span class="pill">${esc(S.f.marca.size?[...S.f.marca].map(m=>MARCAS[m]).join(' + '):'Todas as marcas')}</span><span class="pill">${esc(S.f.funil.size?vf.map(f=>f.n).join(', '):'Todos os funis ('+vf.length+')')}</span><span class="pill gr">${esc(plabel(a,b))} · ${S.mode==='entrada'?'por entrada':'por eventos'}</span>`;
+ $('#ctx').innerHTML=`<span class="pill">${esc(S.f.marca.size?[...S.f.marca].map(m=>MARCAS[m]).join(' + '):'Todas as marcas')}</span><span class="pill">${esc(S.f.funil.size?vf.map(f=>f.n).join(', '):'Todos os funis ('+vf.length+')')}</span><span class="pill gr">${esc(plabel(a,b))}</span>`;
  $('#fresh').innerHTML=freshHtml();
  const msb=k=>{const s=S.f[k];const o=opts(k);const lbl=!s.size?(k==='marca'?'Todas':'Todos'):s.size===1?(o.find(x=>s.has(x.v))||{t:'1 selecionado'}).t:s.size+' selecionados';return `<div class="ms" data-k="${k}"><button class="fb ${s.size?'on':''}" data-ms="${k}" aria-expanded="false"><span class="k">${esc(FL[k])}:</span><b>${esc(lbl)}</b></button></div>`};
  const nm=MORE.filter(k=>S.f[k].size).length;
@@ -463,7 +469,6 @@ function renderTop(){const [a,b]=range();const vf=visFun();
   `<span class="dates"><label class="sm mut" for="cf">De</label><input type="date" class="datei" id="cf" value="${iso(a)}" min="${iso(MIND)}" max="${iso(NOW)}"><label class="sm mut" for="ct">até</label><input type="date" class="datei" id="ct" value="${iso(b-1)}" min="${iso(MIND)}" max="${iso(NOW)}"></span>`+
   `<select class="sel" id="cmp" aria-label="Comparação">${[['ant','vs período anterior'],['yoy','vs mesmo período do ano anterior'],['custom','vs intervalo personalizado'],['none','sem comparação']].map(([v,t])=>`<option value="${v}" ${S.cmp===v?'selected':''}>${t}</option>`).join('')}</select>`+
   (S.cmp==='custom'?`<input type="date" class="datei" id="ccf" value="${S.ccf!=null?iso(S.ccf):''}" min="${iso(MIND)}" max="${iso(NOW)}" aria-label="Comparar de"><input type="date" class="datei" id="cct" value="${S.cct!=null?iso(S.cct):''}" min="${iso(MIND)}" max="${iso(NOW)}" aria-label="Comparar até">`:'')+
-  `<div class="seg" role="group" aria-label="Forma de análise"><button data-mode="entrada" class="${S.mode==='entrada'?'on':''}" title="Dos negócios criados no período, quantos qualificaram ou compraram até agora">Por entrada</button><button data-mode="eventos" class="${S.mode==='eventos'?'on':''}" title="Qualificações, vendas e perdas que aconteceram no período">Por eventos</button></div>`+
   `<button class="fb ${nm?'on':''}" id="morebtn" aria-expanded="${S.more}"><b>Mais filtros${nm?' ('+nm+')':''}</b></button>`+
   (Object.values(S.f).some(s=>s.size)?`<button class="lnk" id="clear">Limpar filtros</button>`:'');
  const more=$('#more');more.hidden=!S.more;more.innerHTML=MORE.map(msb).join('');
@@ -484,7 +489,6 @@ hdr.addEventListener('click',ev=>{const t=ev.target;
  const ms=t.closest('[data-ms]');if(ms){const k=ms.dataset.ms;if(popK===k)closePop();else openPop(k,ms);return}
  const al=t.closest('[data-all]');if(al){const k=al.dataset.all;S.f[k].clear();prune();refresh(true);const b=document.querySelector(`[data-ms="${k}"]`);if(b)openPop(k,b);return}
  const nn=t.closest('[data-none]');if(nn){const k=nn.dataset.none;opts(k).forEach(x=>S.f[k].add(x.v));refresh(true);const b=document.querySelector(`[data-ms="${k}"]`);if(b)openPop(k,b);return}
- const md=t.closest('[data-mode]');if(md){S.mode=md.dataset.mode;refresh();return}
  if(t.closest('#ftog')){const tp=document.querySelector('.top');const o=tp.classList.toggle('fopen');t.closest('#ftog').setAttribute('aria-expanded',o);return}
  if(t.closest('#morebtn')){S.more=!S.more;refresh();return}
  if(t.closest('#clear')){Object.values(S.f).forEach(s=>s.clear());refresh();return}});
@@ -497,14 +501,13 @@ hdr.addEventListener('change',ev=>{const t=ev.target;
 document.addEventListener('click',ev=>{if(popK&&!ev.target.closest('.ms'))closePop()});
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape')closePop()});
 function renderTop2(){const keep=popK;const [a,b]=range();const vf=visFun();
- $('#ctx').innerHTML=`<span class="pill">${esc(S.f.marca.size?[...S.f.marca].map(m=>MARCAS[m]).join(' + '):'Todas as marcas')}</span><span class="pill">${esc(S.f.funil.size?vf.map(f=>f.n).join(', '):'Todos os funis ('+vf.length+')')}</span><span class="pill gr">${esc(plabel(a,b))} · ${S.mode==='entrada'?'por entrada':'por eventos'}</span>`;
+ $('#ctx').innerHTML=`<span class="pill">${esc(S.f.marca.size?[...S.f.marca].map(m=>MARCAS[m]).join(' + '):'Todas as marcas')}</span><span class="pill">${esc(S.f.funil.size?vf.map(f=>f.n).join(', '):'Todos os funis ('+vf.length+')')}</span><span class="pill gr">${esc(plabel(a,b))}</span>`;
  const mb=$('#morebtn');if(mb){const nm=MORE.filter(k=>S.f[k].size).length;mb.classList.toggle('on',nm>0);mb.querySelector('b').textContent='Mais filtros'+(nm?' ('+nm+')':'')}popK=keep}
 function refresh(keepPop){SELC=null;closePop();renderTop();renderView()}
 
 /* ================= telas ================= */
 const main=$('#main');
 const head=(t,sub)=>`<div class="head"><div><h1>${t}</h1>${sub?`<p class="mut">${sub}</p>`:''}</div></div>`;
-const evNote=()=>S.mode==='eventos'?'<p class="note">Visão por eventos: taxas de conversão aparecem apenas na visão por entrada, onde numerador e denominador são o mesmo grupo de negócios.</p>':'';
 function renderView(){const tvA=document.querySelector('#tabs a[href="#televendas"]');if(tvA)tvA.textContent=S.f.marca.size===1&&S.f.marca.has('pp')?'SDR':'Televendas';const v=VIEWS[S.tab]||VIEWS['visao-geral'];ROS.forEach((ro,el)=>{if(!document.body.contains(el)){ro.disconnect();ROS.delete(el)}});main.innerHTML='';v();const w=syncNote();if(w)main.insertAdjacentHTML('afterbegin',w)}
 function syncNote(){if(STATUS&&STATUS.ok===false)return `<p class="note">A última sincronização com o RD falhou${STATUS.failed_at?' em '+esc(fDT(L(STATUS.failed_at))):''}: ${esc(STATUS.message||'erro desconhecido')}. Exibindo a última carga válida, de ${esc(fDT(GEN))}.</p>`;if(NOW-GEN>3*3600e3)return `<p class="note">Os dados não são atualizados desde ${esc(fDT(GEN))}. Confira a ação "Sincronizar RD CRM" no GitHub.</p>`;return ''}
 
@@ -518,9 +521,11 @@ function adLink(nome){if(!nome)return '';const n=String(nome).trim().toLowerCase
 const TIPK={leads:'Negócios criados no CRM no período mais os contatos novos que procuraram o Televendas no RD Conversas e ainda não têm negócio no CRM.',cont:'Pessoas distintas entre os negócios criados (o mesmo contato com dois negócios conta uma vez).',
  qual:'Fonte: RD Station CRM. Negócios que chegaram à etapa de qualificação de cada funil (marco configurado em Configurações).',
  tvq:'Fonte: RD Conversas. Conversas do Televendas em que o cliente pediu valor, plano, cobertura ou contratação, pela regra de qualificação automática (com revisão manual quando houver). Clique para abrir o Televendas.',
- tq:'Qualificados no CRM ÷ negócios criados.',and:'Negócios ainda abertos no CRM.',vend:'Negócios ganhos no funil Venda de plano do CRM, mais as vendas lançadas fora do CRM.',tv:'Vendas (funil Venda de plano, incluindo as lançadas fora do CRM) ÷ todos os leads: negócios criados no CRM mais os contatos novos que procuraram o Televendas no RD Conversas e não têm negócio no CRM.',perd:'Negócios perdidos no CRM.',
- inv:'Fonte: Meta Ads e Google Ads. Valor investido no período.',cpl:'Investimento ÷ leads: negócios de mídia paga no CRM somados aos contatos novos que procuraram o Televendas no RD Conversas e ainda não têm negócio no CRM.',qint:'Soma dos qualificados no RD Station CRM com os qualificados no RD Conversas que não têm negócio qualificado no CRM. Cada lead conta uma vez.',cpq:'Investimento em Meta + Google ÷ leads qualificados no funil Venda de plano do CRM somados aos qualificados no RD Conversas, sem contar duas vezes quem está nos dois. Todo qualificado conta como digital.',cmv:'Investimento em Meta + Google ÷ vendas atribuídas ao marketing digital. Toda venda de plano novo (ganha no funil Venda de plano) conta como digital.'};
-VIEWS['origem-conversas']=()=>{const [a,b]=range();const el=document.createElement('div');main.appendChild(el);if(!window.TV)return;TV.montar(el,{base:'televendas/',data:'data/',periodo:[a,b],tab:'origem'})};
+ tq:'Leads que qualificaram no período ÷ leads que entraram no período, somando CRM e RD Conversas.',and:'Negócios ainda abertos no CRM.',vend:'Negócios ganhos no funil Venda de plano do CRM, mais as vendas lançadas fora do CRM.',tv:'Vendas (funil Venda de plano, incluindo as lançadas fora do CRM) ÷ todos os leads: negócios criados no CRM mais os contatos novos que procuraram o Televendas no RD Conversas e não têm negócio no CRM.',perd:'Negócios perdidos no CRM.',
+ inv:'Fonte: Meta Ads e Google Ads. Campanhas de captação da marca e do funil selecionados. É o mesmo valor em todas as telas.',cpl:'Investimento ÷ leads: negócios de mídia paga no CRM somados aos contatos novos que procuraram o Televendas no RD Conversas e ainda não têm negócio no CRM.',qint:'Soma dos qualificados no RD Station CRM com os qualificados no RD Conversas que não qualificaram no CRM. Cada lead conta uma vez, na data em que qualificou.',cpq:'Investimento em Meta + Google ÷ o mesmo total de leads qualificados do cartão CRM + RD Conversas. Todo qualificado conta como digital.',cmv:'Investimento em Meta + Google ÷ vendas atribuídas ao marketing digital. Toda venda de plano novo (ganha no funil Venda de plano) conta como digital.'};
+// O Televendas recebe daqui o investimento, as vendas e o total de qualificados, para nunca calcular outro número.
+const tvHost=()=>({resumo:(de,ate)=>K(fromIso(de),Math.min(NOW,fromIso(ate)+DAY)),mInc:(ac,ad)=>mInc(ac,[ad]),gInc:id=>gClass(id).inc,vendas:SEL().filter(d=>d.st==='won'&&isSaleF(d.cf)).map(d=>({iso:iso(d.ca),d:fD(d.ca),fu:FI[d.cf].n,fo:d.o,c:d.cp?CI[d.cp].n:'',n:d.id,st:'ganha',t:[],q:'',a:''}))});
+VIEWS['origem-conversas']=()=>{const [a,b]=range();const el=document.createElement('div');main.appendChild(el);if(!window.TV)return;TV.montar(el,{base:'televendas/',data:'data/',periodo:[a,b],tab:'origem',host:tvHost()})};
 // Parque da Paz: no lugar do Televendas, o RD Conversas só do SDR (atendente Ingridy).
 let SDRJ=null;
 function sdrView(a,b){const el=document.createElement('div');main.appendChild(el);
@@ -535,7 +540,7 @@ function sdrView(a,b){const el=document.createElement('div');main.appendChild(el
  <p class="mut">Fonte: RD Conversas, setor do SDR. Cada contato conta uma vez por dia. Coletado de ${SDRJ.inicio.split('-').reverse().join('/')} a ${SDRJ.fim.split('-').reverse().join('/')}, atualizado em ${esc(SDRJ.gerado_em)}.</p>
  <div class="cards">${c('Conversas de Ingridy',N(seu.length),'contatos por dia')}${c('Abertas por Ingridy',N(tm.length),'ela mandou a primeira mensagem do dia')}${c('Responderam',tm.length?Math.round(resp.length/tm.length*100)+'%':'—',N(resp.length)+' de '+N(tm.length)+' abordagens')}${c('O cliente procurou',N(cl.length),'primeira mensagem do cliente ou do bot')}${c('Sem atendente',N(sem),'só bot, ninguém assumiu')}</div>
  <div class="box" style="margin-top:14px"><h2>Por dia</h2>${ord.length?`<div class="scroll"><table><thead><tr><th>Dia</th><th class="n">Abertas por Ingridy</th><th class="n">Cliente procurou</th><th class="n">Total</th></tr></thead><tbody>${ord.map(([d,x])=>`<tr><td>${d}</td><td class="n">${N(x.t)}</td><td class="n">${N(x.c)}</td><td class="n">${N(x.t+x.c)}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">Sem conversas no período escolhido.</p>'}</div>`}
-VIEWS['televendas']=()=>{const [a,b]=range();if(S.f.marca.size===1&&S.f.marca.has('pp'))return sdrView(a,b);const el=document.createElement('div');main.appendChild(el);if(!window.TV){el.innerHTML='<div class="empty">Não foi possível carregar o Televendas.</div>';return}TV.montar(el,{base:'televendas/',data:'data/',periodo:[a,b]})};
+VIEWS['televendas']=()=>{const [a,b]=range();if(S.f.marca.size===1&&S.f.marca.has('pp'))return sdrView(a,b);const el=document.createElement('div');main.appendChild(el);if(!window.TV){el.innerHTML='<div class="empty">Não foi possível carregar o Televendas.</div>';return}TV.montar(el,{base:'televendas/',data:'data/',periodo:[a,b],host:tvHost()})};
 // Vendas do Parque da Paz: planilha de contratos do comercial, lida 1x por dia. Marketing = landing page + ligação.
 let VPP=null,VPP_P=null;const soPP=()=>S.f.marca.size===1&&S.f.marca.has('pp');
 const vppOk=()=>soPP()&&VPP&&!Object.entries(S.f).some(([k,v])=>k!=='marca'&&v.size);
@@ -546,22 +551,22 @@ function vppBox(a,b){const x=vppN(a,b),g=new Map();x.l.forEach(v=>{const o=g.get
  return `<div class="box flat" id="ov-vpp" style="margin-bottom:16px"><h2>Vendas do Parque da Paz</h2><p class="mut sm">Fonte: planilha de contratos do comercial, lida uma vez por dia. Atualizado em ${esc(VPP.gerado_em)}. São do marketing as vendas com origem Landing page ou Ligação, pela data de fechamento.</p>
  <p style="margin-top:10px"><span class="fig-n mg-n">${N(x.mn)}</span> <span class="mut">${x.mn===1?'venda':'vendas'} do marketing, ${RT(x.mv)} · de ${N(x.n)} no total, ${RT(x.v)}</span></p>
  ${tr?`<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Origem</th><th class="n">Vendas</th><th class="n">Valor</th></tr></thead><tbody>${tr}</tbody></table></div>`:''}</div>`}
-VIEWS['visao-geral']=()=>{if(soPP())vppCarregar();if(window.TV&&!TV.pronto())TV.preparar({base:'televendas/',data:'data/'}).then(()=>{if(S.tab==='visao-geral')renderView()});const [a,b]=range(),cr=crange(a,b);const k=K(a,b),c=cr?K(cr[0],cr[1],S.mode==='entrada'?Math.min(NOW,cr[1]+(NOW-b)):cr[1]):null;const ev=S.mode==='eventos';
- const mq=metaPer(a,b,'q');const qInt=qCount(a,b)+qMan(a,b);const pq=mq?qInt/mq:null;
+VIEWS['visao-geral']=()=>{if(soPP())vppCarregar();if(window.TV&&!TV.pronto())TV.preparar({base:'televendas/',data:'data/'}).then(()=>{if(S.tab==='visao-geral')renderView()});const [a,b]=range(),cr=crange(a,b);const k=K(a,b),c=cr?K(cr[0],cr[1],cr[1]):null;
+ const mq=metaPer(a,b,'q');const qInt=k.qTot;const pq=mq?qInt/mq:null;
  const cards=[
   ['leads','Leads entrantes',N(k.leads+k.ltv),N(k.leads)+' negócios no CRM + '+N(k.ltv)+' contatos só no RD Conversas',k.leads+k.ltv,c&&(c.leads+c.ltv)],
   ['cont','Contatos únicos',N(k.cont),'pessoas distintas',k.cont,c&&c.cont],
   ['qint','Leads qualificados (CRM + RD Conversas)',N(k.qual+k.qtv),N(k.qual)+' no CRM + '+N(k.qtv)+' só no RD Conversas, sem repetir',k.qual+k.qtv,c&&(c.qual+c.qtv)],
-  ['qual','Leads qualificados no RD Station CRM',N(k.qual),(k.qs?scopeName(k.qs):(ev?'qualificações no período':'dos negócios criados'))+(k.qMn?' · inclui '+N(k.qMn)+' vendas lançadas fora do CRM':''),k.qual,c&&c.qual],
-  ['tvq','Leads qualificados no RD Conversas',window.TV&&TV.pronto()?N(TV.qualificados(a,b)):'…','Televendas, pela conversa do cliente',null,null],
+  ['qual','Leads qualificados no RD Station CRM',N(k.qual),(k.qs?scopeName(k.qs):'qualificações no período')+(k.qMn?' · inclui '+N(k.qMn)+' vendas lançadas fora do CRM':''),k.qual,c&&c.qual],
+  ['tvq','Leads qualificados no RD Conversas',window.TV&&TV.pronto()?N(TV.qualificados(a,b)):'…',leadFilt()?'Televendas inteiro, sem os filtros do CRM':'conversas do Televendas; '+N(k.qtv)+' ainda não contadas no CRM',null,null],
   ['tq','Taxa de qualificação (CRM + RD Conversas)',PC(ratio(k.qual+k.qtv,k.leads+k.ltv)),N(k.qual+k.qtv)+' qualificados ÷ '+N(k.leads+k.ltv)+' leads (negócios + conversas só no RD)',ratio(k.qual+k.qtv,k.leads+k.ltv),c&&ratio(c.qual+c.qtv,c.leads+c.ltv),0,PC],
-  ['and','Em andamento',N(k.and),ev?'abertos agora':'ainda abertos',k.and,c&&c.and],
+  ['and','Em andamento',N(k.and),'abertos agora',k.and,c&&c.and],
   ['vend','Vendas',N(k.vend+k.man.n),k.man.n?N(k.vend)+' no RD + '+N(k.man.n)+' fora do RD':(k.man.blocked?'no RD; as de fora não se dividem por este filtro':'ganhos no funil Venda de plano'),k.vend+k.man.n,c&&(c.vend+c.man.n)],
   ['tv','Conversão em vendas',PC(ratio(k.vend+k.man.n,k.leads+k.ltv)),'vendas ÷ '+N(k.leads+k.ltv)+' leads ('+N(k.leads)+' negócios + '+N(k.ltv)+' contatos só no RD Conversas)',ratio(k.vend+k.man.n,k.leads+k.ltv),c&&ratio(c.vend+c.man.n,c.leads+c.ltv),0,PC],
   ['perd','Perdas',N(k.perd),'negócios perdidos',k.perd,c&&c.perd,1],
   ['inv','Investimento em mídia',R(k.inv),k.inv==null?(k.why||''):(GA?'Meta '+RT(k.invM)+' + Google '+RT(k.invG):'Meta Ads · Google pendente'),k.inv,c&&c.inv,0,RT],
   ['cpl','CPL',R(k.cpl),N(k.lmo.length+k.ltv)+' leads ('+N(k.lmo.length)+' negócios de mídia paga no CRM + '+N(k.ltv)+' contatos novos só no RD Conversas)',k.cpl,c&&c.cpl,1,RT],
-  ['cpq','Custo por qualificado',R(k.cpq),N(k.qmo.length+k.qtv)+' qualificados ('+N(k.qmo.length)+' no CRM + '+N(k.qtv)+' só no RD Conversas)',k.cpq,c&&c.cpq,1,RT],
+  ['cpq','Custo por qualificado',R(k.cpq),N(k.qTot)+' qualificados ('+N(k.qual)+' no CRM + '+N(k.qtv)+' só no RD Conversas)',k.cpq,c&&c.cpq,1,RT],
   ['cmv','Custo de mídia por venda',R(k.cmv),N(k.wmoT)+' vendas atribuídas ao marketing digital'+(k.wmoT>k.wmo.length?' (inclui fora do RD)':''),k.cmv,c&&c.cmv,1,RT]];
  if(soPP())cards[cards.findIndex(z=>z[0]==='tvq')]=['tvq','Conversas do SDR','Ver aba','RD Conversas de Ingridy',null,null];
  const vp=vppOk()&&fromIso(VPP.vendas[0].d)<=a+7*DAY;if(vp){const x=vppN(a,b),y=cr&&fromIso(VPP.vendas[0].d)<=cr[0]?vppN(cr[0],cr[1]):null,L=k.leads+k.ltv,por_=(id,...c2)=>{cards[cards.findIndex(z=>z[0]===id)]=[id,...c2]};
@@ -569,15 +574,15 @@ VIEWS['visao-geral']=()=>{if(soPP())vppCarregar();if(window.TV&&!TV.pronto())TV.
   por_('tv','Conversão do marketing',PC(ratio(x.mn,L)),N(x.mn)+' vendas do marketing ÷ '+N(L)+' leads',ratio(x.mn,L),y&&ratio(y.mn,c.leads+c.ltv),0,PC);
   const cv=k.inv!=null&&x.mn?k.inv/x.mn:null;por_('cmv','Custo de mídia por venda',R(cv),N(x.mn)+' vendas do marketing (landing page e ligação)',cv,y&&c.inv!=null&&y.mn?c.inv/y.mn:null,1,RT)}
  const bk=buckets(a,b);const sel=SEL();
- const ser=bk.out.map(x=>{const ent=sel.filter(d=>d.c>=x.a&&d.c<x.b);if(ev)return [ent.length,sel.filter(d=>d.qa!=null&&d.qa>=x.a&&d.qa<x.b).length,sel.filter(d=>d.st==='won'&&d.ca>=x.a&&d.ca<x.b).length+(bk.g==='hora'?0:manual(x.a,x.b).n)];return [ent.length,ent.filter(d=>d.qa!=null).length,ent.filter(d=>d.st==='won').length]});
+ const ser=bk.out.map(x=>{const ent=sel.filter(d=>d.c>=x.a&&d.c<x.b);const h=bk.g==='hora';return [ent.length+(h?0:tvLeads(x.a,x.b)),h?qList(x.a,x.b).length:qAll(x.a,x.b),sel.filter(d=>d.st==='won'&&isSaleF(d.cf)&&d.ca>=x.a&&d.ca<x.b).length+(h?0:manual(x.a,x.b).n)]});
  if(vp&&bk.g!=='hora')bk.out.forEach((x,i)=>{ser[i][2]=vppN(x.a,x.b).n});
  const cpqTxt=k.cpq!=null?`Custo por qualificado de ${R(k.cpq)}.`:'';
  const title=`${N(qInt)} leads qualificados (CRM + RD Conversas) em ${esc(plabel(a,b))}`+(pq!=null?`, ${nf.format(Math.round(pq*100))}% da meta proporcional`:'');
- main.innerHTML=head(title,`${N(k.leads+k.ltv)} leads entraram (${N(k.leads)} negócios no CRM + ${N(k.ltv)} conversas só no RD Conversas); ${PC(ratio(k.qual+k.qtv,k.leads+k.ltv))} qualificaram. ${cpqTxt} ${cr?'Comparação com '+esc(fD(cr[0]))+' a '+esc(fD(cr[1]-1))+(ev?'.':', medida na mesma idade dos negócios.'):''}`)+
+ main.innerHTML=head(title,`${N(k.leads+k.ltv)} leads entraram (${N(k.leads)} negócios no CRM + ${N(k.ltv)} conversas só no RD Conversas); ${PC(ratio(k.qual+k.qtv,k.leads+k.ltv))} qualificaram. ${cpqTxt} ${cr?'Comparação com '+esc(fD(cr[0]))+' a '+esc(fD(cr[1]-1))+'.':''}`)+
 
   (vp?vppBox(a,b):'')+`<div class="box flat" id="ov-meta" style="margin-bottom:16px"><h2>Meta de qualificados</h2><p class="mut sm">Meta mensal proporcional aos dias do período, contando só os funis que têm meta. Soma os qualificados no RD Station CRM e no RD Conversas, sem repetir. Qualificação medida pela data em que aconteceu.</p>${metaBlock(a,b)}</div>`+
-  `${[['Leads e qualificação',['leads','cont','qint','qual','tvq','tq']],['Vendas',['vend','tv','and','perd']],['Mídia e custo',['inv','cpl','cpq','cmv']]].map(([gn,gi])=>`<h2 class="gh">${gn}</h2><div class="cards c${gi.length}">${gi.map(i=>cards.find(c=>c[0]===i)).map(([id,l,v,s,cur,cmp,inv,fm])=>(id==='tvq'?`<a class="card" id="k-${id}" href="#televendas" data-tip="${esc(soPP()?'Fonte: RD Conversas, setor do SDR do Parque da Paz.':TIPK[id])}">`:`<button class="card" id="k-${id}" ${vp&&['vend','tv','cmv'].includes(id)?'data-tip="Fonte: planilha de contratos do Parque da Paz, pela data de fechamento."':`data-drill="${id}" data-tip="${esc(TIPK[id]||'')}"`}>`)+`<span class="l">${l}</span><span class="v ${v==null?'na':''}">${v==null?(id==='tq'||id==='tv'?'Disponível na visão por entrada':'Indisponível'):esc(v)}</span><span class="s">${esc(s)}</span>${cr&&v!=null&&cur!=null?dlt(cur,cmp,inv,fm||N):''}`+(id==='tvq'?'</a>':'</button>')).join('')}</div>`).join('')}`+
-  `<div class="grid g2"><div class="box flat" id="ov-evo"><div class="bh"><div><h2>Entrada, qualificação e vendas</h2><p class="mut sm">${ev?'Eventos ocorridos em cada intervalo':'Agrupado pela data de entrada do negócio; conversões contadas até a última atualização'}</p></div>
+  `${[['Leads e qualificação',['leads','cont','qint','qual','tvq','tq']],['Vendas',['vend','tv','and','perd']],['Mídia e custo',['inv','cpl','cpq','cmv']]].map(([gn,gi])=>`<h2 class="gh">${gn}</h2><div class="cards c${gi.length}">${gi.map(i=>cards.find(c=>c[0]===i)).map(([id,l,v,s,cur,cmp,inv,fm])=>(id==='tvq'?`<a class="card" id="k-${id}" href="#televendas" data-tip="${esc(soPP()?'Fonte: RD Conversas, setor do SDR do Parque da Paz.':TIPK[id])}">`:`<button class="card" id="k-${id}" ${vp&&['vend','tv','cmv'].includes(id)?'data-tip="Fonte: planilha de contratos do Parque da Paz, pela data de fechamento."':`data-drill="${id}" data-tip="${esc(TIPK[id]||'')}"`}>`)+`<span class="l">${l}</span><span class="v ${v==null?'na':''}">${v==null?'Indisponível':esc(v)}</span><span class="s">${esc(s)}</span>${cr&&v!=null&&cur!=null?dlt(cur,cmp,inv,fm||N):''}`+(id==='tvq'?'</a>':'</button>')).join('')}</div>`).join('')}`+
+  `<div class="grid g2"><div class="box flat" id="ov-evo"><div class="bh"><div><h2>Entrada, qualificação e vendas</h2><p class="mut sm">Cada fato na data em que aconteceu, CRM + RD Conversas${bk.g==='hora'?'. Por hora, só o CRM: o RD Conversas chega por dia':''}</p></div>
    <div class="seg" role="group" aria-label="Granularidade">${['auto','hora','dia','semana','mes'].map(g=>`<button data-gran="${g}" class="${S.gran===g?'on':''}">${g==='auto'?'Auto':g==='mes'?'Mês':g[0].toUpperCase()+g.slice(1)}</button>`).join('')}</div></div>
    ${leg([['Leads entrantes','var(--grey)'],['Qualificados','var(--blue)',1],['Vendas','var(--green)',1]])}<div class="fig" id="f-evo"></div></div>
   ${campPanel(a,b)}
@@ -593,21 +598,20 @@ function campPanel(a,b){if(!MA&&!GA)return '';const rows=[];
  <div class="scroll"><table class="stack"><thead><tr><th>Campanha</th><th>Conta</th><th>Objetivo / tipo</th><th class="n">Investimento</th><th class="n">Resultados na plataforma</th><th>Situação</th><th></th></tr></thead><tbody>${rows.map(o=>{const at=o.k==='m'?'data-mcamp':'data-gcamp';return `<tr><td>${esc(o.n)}</td><td class="sm">${esc(o.conta)}</td><td class="sm">${esc(o.obj)}</td><td class="n">${esc(money(o.sp,C))}</td><td class="n sm">${esc(o.r)}</td><td>${o.cl.inc?'<span class="tag t-won">considerada</span>':'<span class="tag t-lost">fora</span>'}<br><span class="sm mut">${esc(o.cl.why)}</span></td><td><button class="lnk" ${at}="${esc(o.id)}" data-mset="${o.cl.inc?'out':'in'}">${o.cl.inc?'Excluir':'Incluir'}</button>${o.cl.man?`<br><button class="lnk" ${at}="${esc(o.id)}" data-mset="">Voltar à regra</button>`:''}</td></tr>`}).join('')}</tbody></table></div></div>`}
 function metaBlock(a,b){const qm=qMan(a,b);const qe=qCount(a,b)+qm;const mq=metaPer(a,b,'q');
  if(!mq)return '<p class="mut">Sem metas cadastradas para a seleção.</p>'+geralNote();const p=qe/mq;const r=a<=som(NOW)+DAY&&b>=NOW-DAY&&a>=som(NOW)?ritmo():null;
- return `<div class="mg"><div><p style="margin-top:10px"><span class="fig-n mg-n">${N(qe)}</span> <span class="mut">de ${N(mq)} previstos para o período · ${esc(scopeLabel())}</span></p><div class="meter" aria-label="Atingimento"><span style="width:${Math.min(100,p*100)}%;background:${p>=1?'var(--green)':'var(--blue)'}"></span></div><p class="sm"><b>${nf.format(Math.round(p*100))}% de atingimento</b>${qm?' <span class="mut">· inclui '+N(qm)+' vendas lançadas fora do CRM</span>':''}${qe!==K(a,b).qual?' <span class="mut">· segue a data da qualificação, por isso pode diferir um pouco do cartão na visão por entrada</span>':''}</p>`+
+ return `<div class="mg"><div><p style="margin-top:10px"><span class="fig-n mg-n">${N(qe)}</span> <span class="mut">de ${N(mq)} previstos para o período · ${esc(scopeLabel())}</span></p><div class="meter" aria-label="Atingimento"><span style="width:${Math.min(100,p*100)}%;background:${p>=1?'var(--green)':'var(--blue)'}"></span></div><p class="sm"><b>${nf.format(Math.round(p*100))}% de atingimento</b>${qm?' <span class="mut">· inclui '+N(qm)+' vendas lançadas fora do CRM</span>':''}</p>`+
   (r?`<div class="grid g2" style="margin-top:10px;gap:10px"><div><span class="l sm mut">Projeção para ${MES[new Date(NOW).getUTCMonth()]}</span><div class="fig-n" style="font-size:24px;font-weight:900">${N(r.proj)} <span class="sm mut" style="font-weight:700">${nf.format(Math.round(r.proj/r.mt*100))}% da meta de ${N(r.mt)}</span></div><span class="sm mut">no ritmo atual de ${nf1.format(r.ritmo)} por dia</span></div>
   <div><span class="l sm mut">Para bater a meta</span><div class="fig-n" style="font-size:24px;font-weight:900">${r.falta?N(r.falta):'Meta batida'}</div><span class="sm mut">${r.falta?'faltam, cerca de '+nf1.format(r.porDia)+' por dia nos '+r.rest+' dias restantes':'já acima da meta do mês'}</span></div></div>`:'')+geralNote()+(compQual(a,b)?`<details class="mg-d"><summary>De onde vêm os qualificados</summary>${compQual(a,b)}</details>`:'')+
   `</div><div><h3>Últimos 12 meses</h3>${leg([['Qualificados (CRM + RD Conversas)','var(--blue)'],['Vendas fora do CRM','color-mix(in srgb,var(--green) 55%,transparent)'],['Meta','var(--ink)',1]])}<div class="fig s" id="f-meta"></div></div></div>`}
 // Composição: qualificados no RD Station CRM × no RD Conversas (Televendas), e quantos se repetem (mesma negociação).
 function compQual(a,b){if(!window.TV||!TV.pronto())return '';
- const crm=qList(a,b),ids=new Set(crm.map(d=>d.id)),tv=TV.qualificadosLista(a,b);
- const ambos=tv.filter(n=>n&&ids.has(n)).length,semNeg=tv.filter(n=>!n).length,negSemQ=tv.length-ambos-semNeg,tot=crm.length+tv.length-ambos;
+ if(leadFilt())return '';const crm=qList(a,b).length,tv=TV.qualificados(a,b),so=tvExtra(a,b);if(!so&&!visFun().some(f=>f.id===VDP()))return '';
  const tr=(l,v,tip,cls)=>`<tr class="${cls||''}" data-tip="${esc(tip)}"><td>${l}</td><td class="n">${N(v)}</td></tr>`;
  return `<h3 style="margin-top:16px">De onde vêm os qualificados</h3><table style="width:100%;margin-top:4px"><tbody>`+
-  tr('No RD Station CRM',crm.length,'Negócios que chegaram à etapa de qualificação do funil no CRM.')+
-  tr('No RD Conversas (Televendas)',tv.length,'Conversas em que o cliente pediu valor, plano, cobertura ou contratação, pela qualificação automática do Televendas.')+
-  tr('Nos dois ao mesmo tempo (descontados)',-ambos,'Qualificados na conversa cuja negociação no CRM também chegou à etapa de qualificação. Contam uma vez só.')+
-  tr('<b>Total sem repetir, usado na meta</b>',tot,'CRM + RD Conversas − os que estão nos dois.','tot')+`</tbody></table>`+
-  `<p class="sm mut" style="margin-top:8px">Só ${N(ambos)} dos ${N(tv.length)} qualificados na conversa também qualificaram no CRM. Dos outros, ${N(semNeg)} não têm negociação no CRM e ${N(negSemQ)} têm negociação que não chegou à etapa de qualificação. Veja a aba <a href="#origem-conversas">Origem das conversas</a>.</p>`}
+  tr('No RD Station CRM',crm,'Negócios que chegaram à etapa de qualificação do funil no CRM.')+
+  tr('Conversas qualificadas no RD Conversas',tv,'Conversas em que o cliente pediu valor, plano, cobertura ou contratação, pela qualificação automática do Televendas.')+
+  tr('Já contadas no CRM ou repetidas (descontadas)',so-tv,'Leads que também qualificaram no CRM, em qualquer data, ou que já tinham uma conversa qualificada antes.')+
+  tr('<b>Total sem repetir, usado em todo o BI</b>',crm+so,'CRM + RD Conversas, cada lead uma vez.','tot')+`</tbody></table>`+
+  `<p class="sm mut" style="margin-top:8px">Veja as conversas na aba <a href="#origem-conversas">Origem das conversas</a>.</p>`}
 const fut0=t=>t>NOW;
 function metaTable(){const ks=[...new Set([...Object.keys(cfg.metaGeral||{}),...Object.keys(cfg.metas||{}).map(x=>x.split('|')[1])])].filter(Boolean).sort();
  const rows=ks.map(k=>{const [y,m]=k.split('-').map(Number);const t=Date.UTC(y,m-1,1),e=addM(t,1);const mt=metaMes(k,'q');if(!mt)return '';const qm=fut0(t)?0:qMan(t,Math.min(e,NOW));const q=qCount(t,Math.min(e,NOW))+qm;
@@ -632,7 +636,7 @@ VIEWS['funil']=()=>{const [a,b]=range();const vf=visFun();if(!vf.length){main.in
  main.innerHTML=head(worst?`${esc(F.n)}: ${esc(F.st[worst.i])} é a etapa que mais perde (${PC(worst.r)})`:esc(F.n),`${N(first)} negócios entraram no funil no período com histórico comprovado. ${N(won)} já foram ganhos${ps.reduce((x,p)=>x+p.tr,0)?' e '+N(ps.reduce((x,p)=>x+p.tr,0))+' transferidos para outro funil':''}.`)+
  funilGeral(a,b)+`<div class="chips" role="tablist">${vf.map(f=>`<button class="chip ${f.id===S.ff?'on':''}" data-ff="${f.id}">${esc(f.n)}</button>`).join('')}</div>`+
  (noh?`<p class="note">${N(noh)} negócios deste período foram criados antes de ${fDT(HIST)}, quando o registro de etapas começou. Eles ficam fora da passagem, porque a API do RD não informa por quais etapas passaram. A passagem se completa conforme o histórico é registrado a cada hora.</p>`:'')+
- `<div class="grid g2"><div class="box flat" id="fu-pass"><h2>Passagem pelas etapas</h2><p class="mut sm">Negócios que entraram no funil no período e chegaram a cada etapa, segundo o histórico. Um negócio pode pular etapas.</p>
+ `<div class="grid g2"><div class="box flat" id="fu-pass"><h2>Passagem pelas etapas</h2><p class="mut sm">Negócios que entraram no funil no período e chegaram a cada etapa, segundo o histórico. Um negócio pode pular etapas. A etapa Qualificação aqui é só o caminho no CRM; o total de leads qualificados é o do funil geral, acima.${touched.some(d=>d.desq)?' Inclui '+N(touched.filter(d=>d.desq).length)+' negócios movidos pela automação do Pet, que não contam como qualificados.':''}</p>
   ${leg([['Avançou','var(--blue)'],['Em andamento','var(--grey)'],['Perdido na etapa','var(--red)'],['Ganho','var(--green)']])}<div class="stg" style="margin-top:12px">${ps.map((p,i)=>{const t=Math.max(1,p.ch);const av=p.av-p.ga;
    const seg=(v,c,l)=>v?`<span style="width:${v/t*100}%;background:${c}" data-tip="${esc('<b>'+esc(F.st[i])+'</b>'+l+': '+N(v)+' ('+PC(v/t)+')')}">${v/t>.09?N(v):''}</span>`:'';
    return `<div class="st"><div class="nm">${esc(F.st[i])}<small>${N(p.ch)} chegaram</small></div><div class="sbar">${seg(av,'var(--blue)',p.tr?'Avançou ou foi transferido':'Avançou')}${seg(p.an,'var(--grey)','Em andamento')}${seg(p.pe,'var(--red)','Perdido')}${seg(p.ga,'var(--green)','Ganho')}</div>
@@ -647,21 +651,20 @@ function passage(F,deals){const fu=FI[F];const r=fu.st.map(()=>({ch:0,av:0,an:0,
  return r.map(x=>({...x,med:x.dw.length>=5?median(x.dw)/DAY:null}))}
 
 VIEWS['qualificacao']=()=>{const [a,b]=range();const k=K(a,b);const sel=SEL();const vf=visFun();const ent=k.ent;
- const grp=(key,lab)=>{const m=new Map;for(const d of ent){const g=key(d);if(!m.has(g))m.set(g,{l:lab(g),n:0,q:0});const x=m.get(g);x.n++;if(d.qa!=null)x.q++}return [...m.values()].filter(x=>x.n>=5).sort((x,y)=>y.q-x.q)};
+ const grp=(key,lab)=>{const m=new Map;const add=(l,f)=>{for(const d of l){const g=key(d);if(!m.has(g))m.set(g,{l:lab(g),n:0,q:0});m.get(g)[f]++}};add(ent,'n');add(k.q,'q');return [...m.values()].filter(x=>x.q).sort((x,y)=>y.q-x.q)};
  const byO=grp(d=>d.o,x=>x),byC=grp(d=>d.cp||'__none',x=>x==='__none'?'Sem atribuição':CI[x].n);
- const qrow=list=>bars(list.map(x=>({l:x.l,v:x.q/x.n,c:'var(--blue)',tip:'<br>'+N(x.q)+' qualificados de '+N(x.n)+' negócios'})),PC);
+ const qrow=list=>bars(list.map(x=>({l:x.l,v:x.q,c:'var(--blue)',tip:'<br>'+N(x.q)+' qualificados no CRM e '+N(x.n)+' negócios criados no período'})),N);
  const end=som(b-1),ms=[];for(let i=11;i>=0;i--)ms.push(addM(end,-i));
- const tr=ms.map(t=>{const e=addM(t,1);const c=sel.filter(d=>d.c>=t&&d.c<e);return ratio(c.filter(d=>d.qa!=null).length,c.length)});
- const cmpF=vf.map(f=>{const c=ent.filter(d=>d.fs.includes(f.id));const q=c.filter(d=>d.qa!=null);const qe=sel.filter(d=>d.qa!=null&&d.qa>=a&&d.qa<b&&d.qf===f.id).length;
-  const ql=cfg.qual[f.id];return {f,n:c.length,q:q.length,qe,mk:ql>=0?f.st[ql]+' ou posterior':'sem marco neste funil'}});
- main.innerHTML=head(`Taxa de qualificação de ${PC(k.tq!=null?k.tq:ratio(k.ent.filter(d=>d.qa!=null).length,k.leads))} em ${esc(plabel(a,b))}`,`Regra por funil definida em Configurações. Cada negócio conta uma única vez como qualificado, mesmo que volte de etapa.`)+
+ const tr=ms.map(t=>{const e=Math.min(addM(t,1),NOW);return ratio(qAll(t,e),sel.filter(d=>d.c>=t&&d.c<e).length+tvLeads(t,e))});
+ const cmpF=vf.map(f=>{const n=ent.filter(d=>d.fs.includes(f.id)).length,qe=sel.filter(d=>d.qa!=null&&d.qa>=a&&d.qa<b&&d.qf===f.id).length,rc=f.id===VDP()?k.qtv:0,rl=f.id===VDP()?k.ltv:0,ql=cfg.qual[f.id];return {f,n:n+rl,qe,rc,mk:ql>=0?f.st[ql]+' ou posterior':'sem marco neste funil'}});
+ main.innerHTML=head(`${N(k.qTot)} leads qualificados em ${esc(plabel(a,b))}, ${PC(k.tx)} dos leads que entraram`,`${N(k.qual)} no CRM + ${N(k.qtv)} só no RD Conversas. Regra por funil definida em Configurações. Cada negócio conta uma única vez como qualificado, mesmo que volte de etapa.`)+
  (k.qinf?`<p class="note">${N(k.qinf)} qualificações deste recorte são de negócios anteriores a ${fD(HIST)}: foram inferidas pela etapa atual, com a data de criação como referência.</p>`:'')+
  `<div class="grid g2"><div class="box flat"><h2>Meta de qualificados × resultado</h2><p class="mut sm">Mensal, pela data da qualificação. O percentual sobre a barra é o atingimento.</p>${leg([['Qualificados','var(--blue)'],['Meta','var(--ink)',1]])}<div class="fig" id="q-meta"></div></div>
  <div class="box flat"><h2>Meta mensal × realizado</h2><p class="mut sm">Leads qualificados pela data da qualificação, em ${esc(scopeLabel())}.</p>${metaTable()}</div>
- <div class="box flat"><h2>Taxa de qualificação por mês de entrada</h2><p class="mut sm">Negócios criados em cada mês que qualificaram até a última atualização. Meses recentes ainda estão amadurecendo.</p>${leg([['Taxa de qualificação','var(--blue)',1]])}<div class="fig" id="q-tx"></div></div>
- <div class="box flat"><h2>Por origem</h2><p class="mut sm">Qualificados ÷ negócios criados no período, mesma origem.</p>${qrow(byO)}</div>
- <div class="box flat"><h2>Por campanha</h2><p class="mut sm">Campanhas com ao menos 5 negócios no período.</p>${qrow(byC)}</div></div>
- <div class="box" style="margin-top:14px"><h2>Comparativo entre funis</h2><p class="mut sm">Volume e taxa conforme o marco de qualificação de cada operação.</p><div class="scroll"><table class="stack"><thead><tr><th>Funil</th><th>Marco de qualificação</th><th class="n">Negócios criados</th><th class="n">Qualificados (entrada)</th><th class="n">Taxa</th><th class="n">Qualificações no período</th></tr></thead><tbody>${cmpF.map(x=>`<tr><td><b>${esc(x.f.n)}</b><br><span class="mut sm">${esc(MARCAS[x.f.m])}</span></td><td>${esc(x.mk)}</td><td class="n">${N(x.n)}</td><td class="n">${N(x.q)}</td><td class="n">${PC(ratio(x.q,x.n))}</td><td class="n">${N(x.qe)}</td></tr>`).join('')}</tbody></table></div>
+ <div class="box flat"><h2>Taxa de qualificação por mês</h2><p class="mut sm">Leads que qualificaram no mês ÷ leads que entraram no mês, CRM + RD Conversas.</p>${leg([['Taxa de qualificação','var(--blue)',1]])}<div class="fig" id="q-tx"></div></div>
+ <div class="box flat"><h2>Por origem</h2><p class="mut sm">${N(k.q.length)} qualificados no CRM. As conversas sem negócio não têm origem registrada.</p>${qrow(byO)}</div>
+ <div class="box flat"><h2>Por campanha</h2><p class="mut sm">${N(k.q.length)} qualificados no CRM, pela campanha do negócio.</p>${qrow(byC)}</div></div>
+ <div class="box" style="margin-top:14px"><h2>Comparativo entre funis</h2><p class="mut sm">Volume e taxa conforme o marco de qualificação de cada operação.</p><div class="scroll"><table class="stack"><thead><tr><th>Funil</th><th>Marco de qualificação</th><th class="n">Leads entrantes</th><th class="n">Qualificados no CRM</th><th class="n">Só no RD Conversas</th><th class="n">Total qualificados</th><th class="n">Taxa</th></tr></thead><tbody>${cmpF.map(x=>`<tr><td><b>${esc(x.f.n)}</b><br><span class="mut sm">${esc(MARCAS[x.f.m])}</span></td><td>${esc(x.mk)}</td><td class="n">${N(x.n)}</td><td class="n">${N(x.qe)}</td><td class="n">${N(x.rc)}</td><td class="n"><b>${N(x.qe+x.rc)}</b></td><td class="n">${PC(ratio(x.qe+x.rc,x.n))}</td></tr>`).join('')}</tbody></table></div>
  <p class="sm mut">Negócios transferidos entre funis mantêm o mesmo identificador e aparecem nos funis por onde passaram.</p></div>`;
  xy('q-meta',metaChart(b));xy('q-tx',{labels:ms.map(t=>MESC[new Date(t).getUTCMonth()]),tipL:ms.map(t=>MES[new Date(t).getUTCMonth()]+' '+new Date(t).getUTCFullYear()),series:[{n:'Taxa de qualificação',c:'var(--blue)',v:tr,ft:PC}],fl:v=>Math.round(v*100)+'%',aria:'Taxa de qualificação por mês'})};
 
@@ -670,7 +673,7 @@ VIEWS['perdas']=()=>{const [a,b]=range();const sel=SEL();const ev=S.mode==='even
  const stages=vf.flatMap(f=>f.st.map((s,i)=>({f:f.id,i,l:(vf.length>1?f.n+' › ':'')+s})));
  const hc=coh.filter(d=>d.hh);const reach={};for(const d of hc)for(const e of d.h){const kk=e.f+'|'+e.s;reach[kk]=(reach[kk]||0)+1}
  const lostHist={};for(const d of hc)if(d.st==='lost'){const kk=d.lf+'|'+d.ls;lostHist[kk]=(lostHist[kk]||0)+1}
- const byS=stages.map(s=>{const kk=s.f+'|'+s.i;const n=pop.filter(d=>d.lf===s.f&&d.ls===s.i).length;return {...s,n,sh:ratio(n,tot),idx:ev?null:ratio(lostHist[kk]||0,reach[kk]||0),rc:reach[kk]||0}}).filter(s=>vids.has(s.f));
+ const byS=stages.map(s=>{const kk=s.f+'|'+s.i;const n=pop.filter(d=>d.lf===s.f&&d.ls===s.i).length;return {...s,n,sh:ratio(n,tot),idx:ratio(lostHist[kk]||0,reach[kk]||0),rc:reach[kk]||0}}).filter(s=>vids.has(s.f));
  const mot=d=>d.mo||'Motivo não informado';const mt={};for(const d of pop)mt[mot(d)]=(mt[mot(d)]||0)+1;const motL=Object.entries(mt).sort((x,y)=>y[1]-x[1]).map(x=>x[0]);
  const top=motL[0];const worst=[...byS].filter(s=>s.idx!=null&&s.rc>=10).sort((x,y)=>y.idx-x.idx)[0];
  const heat=byS.filter(s=>s.n).map(s=>{const r=pop.filter(d=>d.lf===s.f&&d.ls===s.i);const c={};for(const d of r)c[mot(d)]=(c[mot(d)]||0)+1;return {s,c,n:r.length}});
@@ -680,7 +683,7 @@ VIEWS['perdas']=()=>{const [a,b]=range();const sel=SEL();const ev=S.mode==='even
  const cols=['Contato incorreto','Sem resposta','Sem interesse','Preço'];
  const tbl=(rows,h)=>`<div class="scroll"><table class="stack"><thead><tr><th>${h}</th>${ev?'':'<th class="n">Negócios</th>'}<th class="n">Perdas</th>${ev?'':'<th class="n">% de perda</th>'}${cols.map(c=>`<th class="n">${c}</th>`).join('')}<th class="n">Demais</th></tr></thead><tbody>${rows.map(x=>{const o=x.p-cols.reduce((s,c)=>s+(x.c[c]||0),0);return `<tr><td>${esc(x.l)}</td>${ev?'':`<td class="n">${N(x.n)}</td>`}<td class="n">${N(x.p)}</td>${ev?'':`<td class="n">${PC(x.p/x.n)}</td>`}${cols.map(c=>`<td class="n">${PC(ratio(x.c[c]||0,x.p))}</td>`).join('')}<td class="n">${PC(ratio(o,x.p))}</td></tr>`}).join('')}</tbody></table></div>`;
  main.innerHTML=head(top?`${N(tot)} perdas em ${esc(plabel(a,b))}; ${esc(top)} lidera com ${PC(mt[top]/tot)}`:'Sem perdas no recorte',(worst?`Maior índice de perda: ${esc(worst.l)}, ${PC(worst.idx)} dos negócios que chegaram à etapa. `:'')+(ev?'Perdas registradas no período, independentemente da data de entrada.':'Perdas entre os negócios criados no período.'))+
- `<div class="grid g2"><div class="box flat"><h2>Perdas por etapa</h2><p class="mut sm">Quantidade, participação no total e índice de perda. O índice divide os perdidos na etapa pelos que chegaram a ela, no mesmo grupo de negócios com histórico.</p><div class="scroll"><table class="stack"><thead><tr><th>Etapa</th><th class="n">Perdas</th><th class="n">% do total</th><th class="n">Chegaram</th><th class="n">Índice de perda</th></tr></thead><tbody>${byS.map(s=>`<tr><td>${esc(s.l)}</td><td class="n">${N(s.n)}</td><td class="n">${PC(s.sh)}</td><td class="n">${ev?'—':N(s.rc)}</td><td class="n">${ev?'só por entrada':PC(s.idx)}</td></tr>`).join('')}</tbody></table></div></div>
+ `<div class="grid g2"><div class="box flat"><h2>Perdas por etapa</h2><p class="mut sm">Quantidade, participação no total e índice de perda. "Chegaram" e o índice olham só os negócios criados no período com histórico: perdidos na etapa ÷ os que chegaram a ela.</p><div class="scroll"><table class="stack"><thead><tr><th>Etapa</th><th class="n">Perdas</th><th class="n">% do total</th><th class="n">Chegaram</th><th class="n">Índice de perda</th></tr></thead><tbody>${byS.map(s=>`<tr><td>${esc(s.l)}</td><td class="n">${N(s.n)}</td><td class="n">${PC(s.sh)}</td><td class="n">${N(s.rc)}</td><td class="n">${PC(s.idx)}</td></tr>`).join('')}</tbody></table></div></div>
  <div class="box flat"><h2>Evolução mensal das perdas</h2><p class="mut sm">Pela data da perda, últimos 12 meses, cinco motivos principais.</p>${leg(evo.map(s=>[s.n,s.c]))}<div class="fig" id="p-evo"></div></div></div>
  <div class="box" style="margin-top:14px"><h2>Motivos por etapa</h2><p class="mut sm">Quantidade em cada célula; a cor indica o peso do motivo dentro da etapa. Motivos vazios aparecem como "Motivo não informado" e grafias com acentuação corrompida foram unificadas.</p><div class="scroll"><table class="heat"><thead><tr><th>Etapa</th>${motL.map(m=>`<th class="n">${esc(m)}</th>`).join('')}<th class="n">Total</th></tr></thead><tbody>${heat.map(h=>`<tr><td>${esc(h.s.l)}</td>${motL.map(m=>{const v=h.c[m]||0;const r=v/h.n;return `<td class="n" style="background:color-mix(in srgb,var(--red) ${Math.round(r*85)}%,transparent);${r>.45?'color:#fff;font-weight:800':''}" data-tip="${esc('<b>'+esc(h.s.l)+'</b>'+esc(m)+': '+N(v)+' ('+PC(r)+' da etapa)')}">${v?N(v):''}</td>`}).join('')}<td class="n"><b>${N(h.n)}</b></td></tr>`).join('')}</tbody></table></div></div>
  <div class="box"><h2>Perdas por origem</h2><p class="mut sm">Distribuição dos motivos entre as perdas de cada origem.</p>${tbl(gtab(d=>d.o,x=>x),'Origem')}</div>
@@ -689,19 +692,19 @@ VIEWS['perdas']=()=>{const [a,b]=range();const sel=SEL();const ev=S.mode==='even
  xy('p-evo',{labels:ms.map(t=>MESC[new Date(t).getUTCMonth()]),tipL:ms.map(t=>MES[new Date(t).getUTCMonth()]+' '+new Date(t).getUTCFullYear()),series:evo,stack:true,aria:'Perdas por mês e motivo'})};
 
 VIEWS['midia']=()=>{const [a,b]=range();const k=K(a,b);const ev=S.mode==='eventos';const sel=SEL();
- const paid=o=>/busca paga|\bads\b|paid|\bcpc\b|patrocin/i.test(o);
+ const paid=isPaidO;
  const grpBy=(key,lab)=>{const m=new Map;const add=(arr,f)=>{for(const d of arr){const g=key(d);if(!m.has(g))m.set(g,{g,l:lab(g),n:0,q:0,w:0,p:0,ci:0});m.get(g)[f]++}};add(k.ent,'n');add(k.q,'q');add(k.w,'w');add(k.l,'p');
   for(const d of k.l){if(d.mo==='Contato incorreto'||d.mo==='Sem resposta'){const x=m.get(key(d));if(x)x.ci++}}return [...m.values()].sort((x,y)=>y.n-x.n||y.q-x.q)};
  const byO=grpBy(d=>d.o,x=>x);
- const tr=(x,cls,label)=>`<tr class="${cls||''}"><td>${label}</td><td class="n">${N(x.n)}</td><td class="n">${N(x.q)}</td><td class="n">${N(x.w)}</td><td class="n">${N(x.p)}</td><td class="n">${ev?'—':PC(ratio(x.q,x.n))}</td><td class="n">${ev?'—':PC(ratio(x.w,x.n))}</td><td class="n">${PC(ratio(x.ci,x.p))}</td><td class="n mut">ver Meta Ads</td></tr>`;
+ const tr=(x,cls,label)=>`<tr class="${cls||''}"><td>${label}</td><td class="n">${N(x.n)}</td><td class="n">${N(x.q)}</td><td class="n">${N(x.w)}</td><td class="n">${N(x.p)}</td><td class="n">${PC(ratio(x.q,x.n))}</td><td class="n">${PC(ratio(x.w,x.n))}</td><td class="n">${PC(ratio(x.ci,x.p))}</td></tr>`;
  let body='';for(const o of byO){const sub=grpBy(d=>d.o===o.g?(d.cp||'__none'):'__skip',x=>x==='__none'?'Sem campanha':x==='__skip'?'':CI[x].n).filter(x=>x.g!=='__skip');body+=tr(o,'sub',esc(o.l)+(paid(o.l)?' <span class="mut sm">mídia paga</span>':''));if(sub.length>1||(sub[0]&&sub[0].g!=='__none'))body+=sub.map(x=>tr(x,'',esc(x.l)+adLink(x.l))).join('')}
  const T={n:k.ent.length,q:k.q.length,w:k.w.length,p:k.l.length,ci:k.l.filter(d=>d.mo==='Contato incorreto'||d.mo==='Sem resposta').length};
  const pd=k.ent.filter(d=>paid(d.o));const bk=buckets(a,b);
  const ts=bk.out.map(x=>{const e=sel.filter(d=>d.c>=x.a&&d.c<x.b);return [e.filter(d=>paid(d.o)).length,e.filter(d=>!paid(d.o)).length]});
- main.innerHTML=head(`${N(pd.length)} dos ${N(k.leads)} negócios de ${esc(plabel(a,b))} vieram de mídia paga`,`Resultados do CRM por origem e campanha, como estão cadastrados no RD. O investimento do Meta está na aba Meta Ads; aqui ele não é distribuído por campanha do RD, porque os nomes de campanha do RD não seguem os do Meta. Google Ads ainda não está integrado.`)+
+ main.innerHTML=head(`${N(pd.length)} dos ${N(k.leads)} negócios de ${esc(plabel(a,b))} vieram de mídia paga`,`Resultados do CRM por origem e campanha, como estão cadastrados no RD. O investimento está nas abas Meta Ads e Google Ads: os nomes de campanha do RD não seguem os das plataformas. ${N(k.qtv)} leads qualificados só no RD Conversas não têm negócio qualificado no CRM e não aparecem aqui; com eles, o total é ${N(k.qTot)}.`)+
  `<div class="box"><h2>Origem e campanha × resultado comercial</h2><p class="mut sm">${ev?'Qualificados, vendas e perdas ocorridos no período.':'Qualificados, vendas e perdas dos negócios criados no período.'}</p>
- <div class="scroll"><table><thead><tr><th>Origem · campanha</th><th class="n">Leads no CRM</th><th class="n">Qualificados</th><th class="n">Vendas</th><th class="n">Perdas</th><th class="n">Taxa de qualificação</th><th class="n">Conversão em vendas</th><th class="n">Perdas por contato incorreto ou sem resposta</th><th class="n">Investimento</th></tr></thead>
- <tbody>${body||'<tr><td colspan="9" class="mut">Sem negócios no recorte.</td></tr>'}${tr(T,'tot','Total')}</tbody></table></div></div>
+ <div class="scroll"><table><thead><tr><th>Origem · campanha</th><th class="n">Leads no CRM</th><th class="n">Qualificados no CRM</th><th class="n">Vendas</th><th class="n">Perdas</th><th class="n">Taxa de qualificação</th><th class="n">Conversão em vendas</th><th class="n">Perdas por contato incorreto ou sem resposta</th></tr></thead>
+ <tbody>${body||'<tr><td colspan="8" class="mut">Sem negócios no recorte.</td></tr>'}${tr(T,'tot','Total')}</tbody></table></div></div>
  <div class="grid g2"><div class="box flat"><h2>Entrada por tipo de origem</h2>${leg([['Mídia paga','var(--blue)'],['Demais origens','var(--grey)']])}<div class="fig" id="m-ts"></div></div>
  <div class="box flat"><h2>Qualidade do vínculo</h2><p class="mut sm">Quanto maior, mais confiável o cruzamento com a mídia quando ela for integrada.</p>${bars([{l:'Negócios com origem preenchida',v:ratio(k.ent.filter(d=>d.o!=='Não informada').length,k.leads)},{l:'Negócios com campanha preenchida',v:ratio(k.ent.filter(d=>d.cp).length,k.leads)},{l:'Mídia paga com campanha preenchida',v:ratio(pd.filter(d=>d.cp).length,pd.length)},{l:'Negócios com UTM de campanha',v:ratio(k.ent.filter(d=>d.utm).length,k.leads)}],PC)}
  <p class="sm mut" style="margin-top:10px">Origens tratadas como mídia paga: Busca Paga, nomes com Ads (como Facebook Ads), paid ou cpc. Redes sociais sem essas marcas contam como orgânicas.</p></div></div>`;
@@ -734,13 +737,13 @@ VIEWS['entre-funis']=()=>{const [a,b]=range();const sel=SEL();const vf=visFun();
  <h3 style="margin-top:14px">Combinações mais frequentes</h3>${bars(Object.entries(combos).sort((x,y)=>y[1]-x[1]).slice(0,5).map(([l,v])=>({l,v})),N)}</div></div>
  <div class="box"><h2>Etapas equivalentes</h2><p class="mut sm">Percentual dos negócios de cada funil, com histórico, que chegaram ao grupo de etapas. Equivalências editáveis em Configurações.</p><div class="scroll"><table><thead><tr><th>Grupo</th>${vf.map(f=>`<th class="n">${esc(f.n)}</th>`).join('')}</tr></thead><tbody>${eqm.map(r=>`<tr><td>${GRUPOS[r.g]}</td>${r.cells.map(c=>`<td class="n">${c==null?'<span class="mut">sem etapa</span>':c.v==null?'—':`<span data-tip="${esc(esc(c.st))}">${PC(c.v)}</span>`}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div>`};
 
-VIEWS['detalhamento']=()=>{const [a,b]=range();const k=K(a,b);const L2={leads:['Leads entrantes',k.ent],cont:['Leads entrantes',k.ent],qual:['Leads qualificados (no RD)',k.qS],tq:['Leads qualificados (no RD)',k.qS],and:['Em andamento',k.o],vend:['Vendas',k.w],tv:['Vendas',k.w],perd:['Perdas',k.l],inv:['Negócios de mídia paga',k.lmo],cpl:['Negócios de mídia paga',k.lmo],cpq:['Qualificados de mídia paga',k.qmo],cmv:['Vendas de mídia paga',k.wmo]};
+VIEWS['detalhamento']=()=>{const [a,b]=range();const k=K(a,b);const L2={leads:['Leads entrantes',k.ent],cont:['Leads entrantes',k.ent],qual:['Leads qualificados (no RD)',k.q],tq:['Leads qualificados (no RD)',k.q],and:['Em andamento',k.o],vend:['Vendas',k.w],tv:['Vendas',k.w],perd:['Perdas',k.l],inv:['Negócios de mídia paga',k.lmo],cpl:['Negócios de mídia paga',k.lmo],cpq:['Qualificados de mídia paga',k.q],cmv:['Vendas de mídia paga',k.wmo]};
  const [lab,base]=L2[S.drill]||L2.leads;const q=S.dq.trim().toLowerCase();
  let rows=q?base.filter(d=>(d.id+' '+(d.cp?CI[d.cp].n:'')+' '+d.ow+' '+d.o+' '+FI[d.cf].n).toLowerCase().includes(q)):base.slice();
  const sk=S.dsort.k,dir=S.dsort.d;const val=d=>({c:d.c,qa:d.qa||0,ca:d.ca||0,id:d.id,st:d.st,f:FI[d.cf].n,ow:d.ow})[sk];rows.sort((x,y)=>{const u=val(x),v=val(y);return (u>v?1:u<v?-1:0)*dir});
  const PS=50,pages=Math.max(1,Math.ceil(rows.length/PS));if(S.dpage>=pages)S.dpage=pages-1;const pg=rows.slice(S.dpage*PS,S.dpage*PS+PS);
  const th=(key,t,n)=>`<th class="sort ${n?'n':''}" data-sort="${key}">${t}${sk===key?(dir>0?' ↑':' ↓'):''}</th>`;
- main.innerHTML=head(`${N(rows.length)} negócios · ${esc(lab)}`,`${esc(plabel(a,b))}, ${S.mode==='entrada'?'por entrada':'por eventos'}, com todos os filtros aplicados.`)+
+ main.innerHTML=head(`${N(rows.length)} negócios · ${esc(lab)}`,`${esc(plabel(a,b))}, com todos os filtros aplicados. Lista só o que tem negócio no CRM${/^(qual|tq|cpq)$/.test(S.drill)&&k.qtv?': mais '+N(k.qtv)+' leads qualificados só no RD Conversas estão na aba Televendas':''}.`)+
  `<div class="chips">${[['leads','Entrantes'],['qual','Qualificados'],['and','Em andamento'],['vend','Vendas'],['perd','Perdas'],['cpl','Mídia paga']].map(([id,t])=>`<button class="chip ${(L2[S.drill]||L2.leads)[0]===L2[id][0]?'on':''}" data-drill2="${id}">${t}</button>`).join('')}</div>
  <div class="box"><div class="bh"><input class="search" id="dq" type="search" placeholder="Buscar por ID, campanha, origem ou responsável" value="${esc(S.dq)}" aria-label="Buscar"><button class="btn pr" id="csv">Copiar CSV (${N(rows.length)})</button></div>
  <div class="scroll"><table class="stack"><thead><tr>${th('id','Negócio')}${th('f','Funil · etapa atual')}${th('st','Status')}${th('c','Criado',1)}${th('qa','Qualificado',1)}${th('ca','Fechado',1)}<th>Origem · campanha</th>${th('ow','Responsável')}<th>Motivo de perda</th><th>Praça</th></tr></thead>
@@ -827,17 +830,18 @@ function mClass(ac,cid){const ov=cfg.mcamp&&cfg.mcamp[cid];const name=(MA[ac].na
 const mInc=(ac,x)=>mClass(ac,mHier(ac,x[0]).c).inc;
 const mRowsInc=(a,b,accts)=>mRows(a,b,accts).filter(([ac,,x])=>mInc(ac,x));
 /* investimento Meta para os cartões do RD */
-function metaSpendRD(a,b){if(!MA&&!GA)return {v:null,fs:new Set,why:'Mídia paga ainda não sincronizada.'};
+function metaSpendRD(a,b,so){if(!MA&&!GA)return {v:null,fs:new Set,why:'Mídia paga ainda não sincronizada.'};
  const blk=['owner','origem','camp','etapa','status','motivo','praca'].filter(k=>S.f[k].size);
  if(blk.length)return {v:null,fs:new Set,why:'O investimento de mídia não pode ser dividido por '+blk.map(k=>FL[k].toLowerCase()).join(', ')+'.'};
- const ac=MA?mAccts().filter(id=>{const f=mFun(id);if(!f)return false;if(S.f.funil.size&&!S.f.funil.has(f))return false;if(S.f.marca.size&&!S.f.marca.has(FI[f].m))return false;return true}):[];
+ const ac=MA?mAccts().filter(id=>{const f=mFun(id);if(!f||(so&&!so.has(f)))return false;if(S.f.funil.size&&!S.f.funil.has(f))return false;if(S.f.marca.size&&!S.f.marca.has(FI[f].m))return false;return true}):[];
  if(MA&&mCur(ac).length>1)return {v:null,fs:new Set,why:'Contas em moedas diferentes.'};
- const vm=ac.length?mTot(mAgg(mRowsInc(a,b,ac),()=>1)).sp:0;const gs=gSpendRD(a,b);const vg=gs?gs.v:0;
+ const vm=ac.length?mTot(mAgg(mRowsInc(a,b,ac),()=>1)).sp:0;const gs0=gSpendRD(a,b),gs=gs0&&(!so||so.has(gs0.f))?gs0:null;const vg=gs?gs.v:0;
  const fs=new Set(ac.map(mFun));if(gs)fs.add(gs.f);
  return {v:vm+vg,vm,vg,ac,fs}}
 
 VIEWS['meta']=()=>{if(!MA){main.innerHTML=head('Meta Ads ainda não sincronizado',`Configure o segredo META_ACCESS_TOKEN e rode a ação <a href="${ACT_URL}" target="_blank" rel="noopener">Sincronizar Meta Ads</a>.`);return}
- const [a,b]=range();const all=mAccts();const acc=S.macc.size?all.filter(x=>S.macc.has(x)):all;const cur=mCur(acc),tz=mTz(acc),one=acc.length===1;const C=cur.length===1?cur[0]:null;
+ const [a,b]=range();const semF=!S.f.funil.size&&!S.f.marca.size;const all=mAccts().filter(id=>{const f=mFun(id);return semF||(f&&(!S.f.funil.size||S.f.funil.has(f))&&(!S.f.marca.size||S.f.marca.has(FI[f].m)))});if(!all.length){main.innerHTML=head('Nenhuma conta do Meta Ads nesta seleção','As contas seguem a marca e o funil escolhidos no topo.');return}
+ const macc=all.filter(x=>S.macc.has(x)),acc=macc.length?macc:all;const cur=mCur(acc),tz=mTz(acc),one=acc.length===1;const C=cur.length===1?cur[0]:null;
  const rowsAll=mRows(a,b,acc);const rows=S.mall?rowsAll:rowsAll.filter(([ac,,x])=>mInc(ac,x));const T=mTot(mAgg(rows,()=>1));const exSp=mTot(mAgg(rowsAll,()=>1)).sp-T.sp;const M=v=>C?money(v,C):'moedas diferentes';
  const lev=S.mlev,keyf={campaign:(ac,h)=>(S.mpc&&h.c!==S.mpc)?null:h.c,adset:(ac,h)=>(S.mpc&&h.c!==S.mpc)||(S.mps&&h.as!==S.mps)?null:h.as,ad:(ac,h)=>(S.mpc&&h.c!==S.mpc)||(S.mps&&h.as!==S.mps)?null:h.ad}[lev];
  const ents=mAgg(rows,keyf).sort((x,y)=>y.sp-x.sp);const ET=mTot(ents);
@@ -849,12 +853,12 @@ VIEWS['meta']=()=>{if(!MA){main.innerHTML=head('Meta Ads ainda não sincronizado
  if(tok.days_left!=null&&tok.days_left<=15)warn.push(`O token do Meta expira em ${tok.days_left} dias (${fD(tok.next_expiry-OFF)}). Gere um novo e atualize o segredo META_ACCESS_TOKEN para não interromper a coleta.`);
  if(cur.length>1)warn.push(`As contas selecionadas usam moedas diferentes (${esc(cur.join(', '))}). Valores em dinheiro não são somados.`);
  const tzOff=[...new Set(acc.map(x=>(MA[x].info||{}).tz_offset).filter(v=>v!=null))];if(tzOff.length>1)warn.push(`As contas selecionadas usam fusos diferentes (${esc(tz.join(', '))}). Cada dia segue o fuso da sua conta.`);
- const ex=(id,t)=>`<button class="chip ${id==='all'?(S.macc.size?'':'on'):(S.macc.has(id)?'on':'')}" data-macc="${esc(id)}">${esc(t)}</button>`;
+ const ex=(id,t)=>`<button class="chip ${id==='all'?(macc.length?'':'on'):(S.macc.has(id)?'on':'')}" data-macc="${esc(id)}">${esc(t)}</button>`;
  const cards=[['Investimento',M(T.sp),'gasto no período'],['Impressões',N(T.im),''],['Alcance',reachTxt,one?'pessoas únicas na conta':'não somável entre contas'],['Frequência',one&&byAcc[0].r&&byAcc[0].r[0]?nf1.format(byAcc[0].r[1]/byAcc[0].r[0]):null,'impressões ÷ alcance'],
   ['Cliques',N(T.cl),'todos os cliques'],['Cliques no link',N(T.lk),''],['CTR',PC(ratio(T.cl,T.im)),'cliques ÷ impressões'],['CPC',C?money(ratio(T.sp,T.cl),C):'—','investimento ÷ cliques'],['CPM',C?money(T.im?T.sp/T.im*1000:null,C):'—','por mil impressões'],
   ['Leads no Meta',N(T.ld),'registrados pelo Meta'],['Custo por lead',C?money(ratio(T.sp,T.ld),C):'—','investimento ÷ leads do Meta'],['Conversas iniciadas',N(T.mc),'mensagens'],['Custo por conversa',C?money(ratio(T.sp,T.mc),C):'—','investimento ÷ conversas']];
  const bk=buckets(a,b);const g=bk.g==='hora'?null:bk;
- const ser=g?g.out.map(x=>mTot(mAgg(mRows(x.a,x.b,acc),()=>1))):[];
+ const ser=g?g.out.map(x=>mTot(mAgg((S.mall?mRows:mRowsInc)(x.a,x.b,acc),()=>1))):[];
  const crumbs=`<div class="chips">${['campaign','adset','ad'].map(l=>`<button class="chip ${lev===l?'on':''}" data-mlev="${l}">${{campaign:'Campanhas',adset:'Conjuntos',ad:'Anúncios'}[l]}</button>`).join('')}${S.mpc?`<button class="chip" data-mclear="1">Limpar seleção ✕</button>`:''}</div>${S.mpc?`<p class="sm">Filtrando: <b>${esc(S.mpcn||'')}</b>${S.mps?' › <b>'+esc(S.mpsn||'')+'</b>':''}</p>`:''}`;
  const trow=(o,cls,lab,rid,rac)=>{const rr=rid?mReach(rac,lev,rid,a,b):null;return `<tr class="${cls||''}" ${rid&&lev!=='ad'?`data-mdrill="${esc(rid)}" data-mname="${esc(lab)}" style="cursor:pointer"`:''}><td>${esc(lab)}${rid&&rac?` <a href="https://adsmanager.facebook.com/adsmanager/manage/${lev==='ad'?'ads':lev==='adset'?'adsets':'campaigns'}?act=${encodeURIComponent(rac)}&selected_${lev==='ad'?'ad':lev==='adset'?'adset':'campaign'}_ids=${encodeURIComponent(rid)}" target="_blank" rel="noopener" title="Abrir no Gerenciador de Anúncios" onclick="event.stopPropagation()">↗</a>`:''}${rid&&acc.length>1?'<br><span class="sm mut">'+esc(mName(rac))+'</span>':''}</td><td class="n">${M(o.sp)}</td><td class="n">${N(o.im)}</td><td class="n">${rr?N(rr[0]):'—'}</td><td class="n">${rr&&rr[0]?nf1.format(rr[1]/rr[0]):'—'}</td><td class="n">${N(o.cl)}</td><td class="n">${N(o.lk)}</td><td class="n">${PC(ratio(o.cl,o.im))}</td><td class="n">${C?money(ratio(o.sp,o.cl),C):'—'}</td><td class="n">${C?money(o.im?o.sp/o.im*1000:null,C):'—'}</td><td class="n">${N(o.ld)}</td><td class="n">${C?money(ratio(o.sp,o.ld),C):'—'}</td><td class="n">${N(o.mc)}</td><td class="n">${C?money(ratio(o.sp,o.mc),C):'—'}</td></tr>`};
  const thead=`<thead><tr><th>Nome</th><th class="n">Investimento</th><th class="n">Impressões</th><th class="n">Alcance</th><th class="n">Frequência</th><th class="n">Cliques</th><th class="n">Cliques no link</th><th class="n">CTR</th><th class="n">CPC</th><th class="n">CPM</th><th class="n">Leads Meta</th><th class="n">Custo por lead</th><th class="n">Conversas</th><th class="n">Custo por conversa</th></tr></thead>`;
@@ -862,13 +866,13 @@ VIEWS['meta']=()=>{if(!MA){main.innerHTML=head('Meta Ads ainda não sincronizado
  // Meta × RD
  const rdAcc=acc.filter(x=>mFun(x));const rdF=new Set(rdAcc.map(mFun));
  const rdEnt=D.filter(d=>d.c>=a&&d.c<b&&d.fs.some(f=>rdF.has(f))&&isMetaO(d.o));const rdSp=mTot(mAgg(mRowsInc(a,b,rdAcc),()=>1)).sp;const rdLd=mTot(mAgg(mRowsInc(a,b,rdAcc),()=>1)).ld;
- const rdSales=D.filter(d=>d.c>=a&&d.c<b&&d.st==='won'&&rdF.has(d.cf));const rdQ=rdEnt.filter(d=>d.qa!=null).length,rdW0=rdSales.filter(saleMeta).length,rdWm=manual(a,b,rdF).meta,rdW=rdW0+rdWm;
+ const rdSales=D.filter(d=>d.ca>=a&&d.ca<b&&d.st==='won'&&rdF.has(d.cf));const rdQ=D.filter(d=>d.qa!=null&&d.qa>=a&&d.qa<b&&rdF.has(d.qf)&&isMetaO(d.o)).length,rdW0=rdSales.filter(saleMeta).length,rdWm=manual(a,b,rdF).meta,rdW=rdW0+rdWm;
  // validação: último mês fechado
  const vm=addM(som(NOW),-1),ve=som(NOW);
  const valid=all.map(ac=>{const t=mTot(mAgg(mRows(vm,ve,[ac]),()=>1));const r=mReach(ac,'account',ac,vm,ve);const i=MA[ac].info||{};return `<tr><td><b>${esc(mName(ac))}</b><br><span class="sm mut">act_${esc(ac)} · ${esc(i.currency||'?')} · ${esc(i.timezone||'?')}</span></td><td class="n">${money(t.sp,i.currency)}</td><td class="n">${N(t.im)}</td><td class="n">${r?N(r[0]):'—'}</td><td class="n">${N(t.cl)}</td><td class="n">${N(t.lk)}</td><td class="n">${N(t.ld)}</td><td class="n">${N(t.mc)}</td><td>${st.accounts&&st.accounts[ac]&&st.accounts[ac].pending?'<span class="tag t-open">acesso pendente</span>':i.ok===false||(st.accounts&&st.accounts[ac]&&!st.accounts[ac].ok)?'<span class="tag t-lost">falhou</span>':'<span class="tag t-won">acesso ok</span>'}</td></tr>`}).join('');
  main.innerHTML=head(`${M(T.sp)} investidos no Meta em ${esc(plabel(a,b))}: ${N(T.ld)} leads e ${N(T.mc)} conversas`,`Última sincronização: ${st.at?esc(fDT(st.at-OFF)):'—'} · API ${esc(st.version||'')} · atribuição padrão de cada conta. <a href="${ACT_URL}" target="_blank" rel="noopener">Atualizar agora</a> (abre o GitHub: clique em Run workflow).`)+
   warn.map(w=>`<p class="note">${w}</p>`).join('')+
-  `<div class="chips">${ex('all','Todas as contas')}${all.map(id=>ex(id,mName(id))).join('')}</div><div class="chips"><button class="chip ${S.mall?'':'on'}" data-mall="0">Só campanhas de captação</button><button class="chip ${S.mall?'on':''}" data-mall="1">Todas as campanhas</button><span class="sm mut" style="align-self:center">${S.mall?'Inclui vagas, eventos e posts impulsionados.':(exSp>0.005?'Fora desta visão: '+esc(M(exSp))+' em campanhas que não são de captação.':'Todas as campanhas do período são de captação.')}</span></div>
+  `<div class="chips">${ex('all',semF?'Todas as contas':'Todas as contas da seleção')}${all.map(id=>ex(id,mName(id))).join('')}</div><div class="chips"><button class="chip ${S.mall?'':'on'}" data-mall="0">Só campanhas de captação</button><button class="chip ${S.mall?'on':''}" data-mall="1">Todas as campanhas</button><span class="sm mut" style="align-self:center">${S.mall?'Inclui vagas, eventos e posts impulsionados.':(exSp>0.005?'Fora desta visão: '+esc(M(exSp))+' em campanhas que não são de captação.':'Todas as campanhas do período são de captação.')}</span></div>
   <div class="cards">${cards.map(([l,v,s])=>`<div class="card"><span class="l">${l}</span><span class="v ${v==null?'na':''}">${v==null?(l==='Alcance'||l==='Frequência'?(one?'Indisponível para este intervalo':'Por conta, abaixo'):'—'):esc(v)}</span><span class="s">${esc(s)}</span></div>`).join('')}</div>
   <p class="sm mut" style="margin:-4px 0 14px">Taxas e custos recalculados a partir dos totais. Alcance e frequência são consultados no nível e no intervalo exibidos, porque somar alcance de dias, anúncios ou contas conta a mesma pessoa mais de uma vez. Disponíveis para um dia, um mês, hoje, esta semana, os últimos 7, 30 ou 90 dias e este ano.</p>
   ${g?`<div class="box"><h2>Investimento, leads e conversas</h2>${leg([['Investimento','color-mix(in srgb,var(--sky) 45%,transparent)'],['Leads Meta','var(--blue)',1],['Conversas','var(--green)',1]])}<div class="fig" id="ma-ts"></div></div>`:''}
@@ -877,9 +881,9 @@ VIEWS['meta']=()=>{if(!MA){main.innerHTML=head('Meta Ads ainda não sincronizado
   <div class="box"><div class="bh"><div><h2>Detalhamento</h2><p class="mut sm">Clique numa campanha para ver os conjuntos, e num conjunto para ver os anúncios.</p></div></div>${crumbs}
   <div class="scroll"><table>${thead}<tbody>${ents.slice(0,300).map(o=>trow(o,'',lab(o),o.key,o.ac)).join('')||'<tr><td colspan="14" class="mut">Sem veiculação no período.</td></tr>'}${ents.length?trow(ET,'tot','Total ('+ents.length+')'):''}</tbody></table></div></div>
   <div class="box"><h2>Meta × RD CRM</h2><p class="mut sm">Leads do Meta são registros da plataforma. Negócios, qualificados e vendas vêm do RD, com origem Facebook, Instagram ou Meta Ads, só nos funis ligados às contas selecionadas (${esc([...rdF].map(f=>FI[f].n).join(', ')||'nenhum')}). Os dois números medem coisas diferentes e não devem bater.</p>
-  <div class="cards">${[['Leads registrados no Meta',N(rdLd)],['Negócios no RD (origem Meta)',N(rdEnt.length)],['Qualificados no RD',N(rdQ)],['Vendas (origem Meta)',N(rdW)+(rdWm?' ('+N(rdW0)+' no RD + '+N(rdWm)+' fora)':'')],['Investimento em captação',C?money(rdSp,C):'—'],['Custo por negócio no RD',C?money(ratio(rdSp,rdEnt.length),C):'—'],['Custo por qualificado no RD',C?money(ratio(rdSp,rdQ),C):'—'],['Custo de mídia por venda',C?money(ratio(rdSp,rdW),C):'—']].map(([l,v])=>`<div class="card"><span class="l">${l}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>
-  ${(()=>{const c={};for(const d of rdSales){const k=d.nc||(isMetaO(d.o)?'o':'');c[k]=(c[k]||0)+1}const tot=rdSales.length;if(!tot)return '';const lab={...NC_LABEL,o:'Sem anotação, origem do RD = Meta'};return `<h3 style="margin-top:6px">Origem das ${N(tot)} vendas, pela anotação da equipe</h3>`+bars(['m','p','o','g','n',''].filter(k=>c[k]).map(k=>({l:lab[k],v:c[k],c:k==='m'||k==='p'||k==='o'?'var(--blue)':k==='n'?'var(--grey)':'var(--green)'})),N)+'<p class="sm mut" style="margin:8px 0">Entram como venda de mídia Meta: Meta Ads, mídia paga sem canal informado (o Google ainda não está integrado) e, quando não há anotação, as de origem Meta no RD. A anotação vale mais que o campo de origem.</p>'})()}
-  <p class="sm mut">Contas e funis: ${all.map(x=>esc(mName(x))+' → '+(mFun(x)?esc(FI[mFun(x)].n):'fora do RD')).join(' · ')}. Ajuste em Configurações. Qualificados e vendas seguem os negócios criados no período, até a última atualização.</p></div>
+  <div class="cards">${[['Leads registrados no Meta',N(rdLd)],['Negócios no RD (origem Meta)',N(rdEnt.length)],['Qualificados no CRM (origem Meta)',N(rdQ)],['Vendas (origem Meta)',N(rdW)+(rdWm?' ('+N(rdW0)+' no RD + '+N(rdWm)+' fora)':'')],['Investimento em captação',C?money(rdSp,C):'—'],['Custo por negócio no RD',C?money(ratio(rdSp,rdEnt.length),C):'—'],['Custo por qualificado (origem Meta)',C?money(ratio(rdSp,rdQ),C):'—'],['Custo de mídia por venda',C?money(ratio(rdSp,rdW),C):'—']].map(([l,v])=>`<div class="card"><span class="l">${l}</span><span class="v">${esc(v)}</span></div>`).join('')}</div>
+  ${(()=>{const c={};for(const d of rdSales){const k=d.nc||(isMetaO(d.o)?'o':'');c[k]=(c[k]||0)+1}const tot=rdSales.length;if(!tot)return '';const lab={...NC_LABEL,o:'Sem anotação, origem do RD = Meta'};return `<h3 style="margin-top:6px">Origem das ${N(tot)} vendas, pela anotação da equipe</h3>`+bars(['m','p','o','g','n',''].filter(k=>c[k]).map(k=>({l:lab[k],v:c[k],c:k==='m'||k==='p'||k==='o'?'var(--blue)':k==='n'?'var(--grey)':'var(--green)'})),N)+'<p class="sm mut" style="margin:8px 0">Entram como venda de mídia Meta: Meta Ads, mídia paga sem canal informado e, quando não há anotação, as de origem Meta no RD. A anotação vale mais que o campo de origem.</p>'})()}
+  <p class="sm mut">Contas e funis: ${all.map(x=>esc(mName(x))+' → '+(mFun(x)?esc(FI[mFun(x)].n):'fora do RD')).join(' · ')}. Ajuste em Configurações. Qualificados e vendas contam na data em que aconteceram.</p></div>
   <div class="box"><h2>Validação com o Gerenciador de Anúncios</h2><p class="mut sm">Totais de ${MES[new Date(vm).getUTCMonth()]} de ${new Date(vm).getUTCFullYear()} (mês fechado). Para comparar, use no Gerenciador as mesmas datas (01 a ${fDs(ve-DAY)}), o nível de conta, o fuso da conta e a atribuição padrão. O alcance mensal só aparece depois que a rodada que consulta esse mês concluir.</p>
   <div class="scroll"><table class="stack"><thead><tr><th>Conta</th><th class="n">Investimento</th><th class="n">Impressões</th><th class="n">Alcance</th><th class="n">Cliques</th><th class="n">Cliques no link</th><th class="n">Leads</th><th class="n">Conversas</th><th>Acesso</th></tr></thead><tbody>${valid}</tbody></table></div>
   <p class="sm mut" style="margin-top:8px">Token: ${tok.valid?'válido':'inválido'}${tok.type?' ('+esc(tok.type)+')':''}${tok.next_expiry?', expira em '+esc(fD(tok.next_expiry-OFF)):tok.valid?', sem data de expiração':''}${tok.scopes_known?(tok.ads_read?' · permissão ads_read confirmada':' · <b>sem ads_read</b>'):''}.</p></div>`;
@@ -888,8 +892,8 @@ VIEWS['meta']=()=>{if(!MA){main.innerHTML=head('Meta Ads ainda não sincronizado
 /* ================= Google Ads (via script + planilha) ================= */
 let GA=null;
 const G_ORIG=/busca paga \| google|google ads|adwords|\bgoogle\b/i;
-const isGoogleO=o=>G_ORIG.test(o||'');
-const isPaidO=o=>isMetaO(o)||(!!GA&&isGoogleO(o));
+const isGoogleO=o=>G_ORIG.test(o||'')&&!/org[aâ]nic/i.test(o||'');
+const isPaidO=o=>isMetaO(o)||isGoogleO(o)||/busca paga|\bads\b|paid|\bcpc\b|patrocin/i.test(o||'');
 // Regra do comercial: toda venda de plano novo (ganha no funil Venda de plano) é atribuída ao marketing digital.
 const saleDigital=d=>/venda de plano/i.test((FI[d.cf]&&(FI[d.cf].name||FI[d.cf].n))||'');
 const salePaid=d=>saleDigital(d)||(d.nc?(d.nc==='m'||d.nc==='g'||d.nc==='p'):isPaidO(d.o));
@@ -912,11 +916,12 @@ function gSpendRD(a,b){if(!GA)return null;const f=gFun();if(!f)return null;if(S.
 const G_ACT='https://github.com/digna-mkt/inteligencia-marketing/actions/workflows/sync-rd.yml';
 
 VIEWS['google']=()=>{if(!GA||!GA.days){main.innerHTML=head('Google Ads ainda não conectado','Cole o script da pasta <code>google-ads-script</code> no Google Ads, publique a planilha como CSV e salve o link no segredo <code>GOOGLE_ADS_CSV_URL</code>. O passo a passo está no README.');return}
+ const gf=gFun();if(gf&&((S.f.funil.size&&!S.f.funil.has(gf))||(S.f.marca.size&&!S.f.marca.has(FI[gf].m)))){main.innerHTML=head('Nenhuma conta do Google Ads nesta seleção','A conta conectada é do funil '+esc(FI[gf].n)+'.');return}
  const [a,b]=range();const C=(GA.info&&GA.info.moeda)||'BRL';const all=!!S.gall;const rows=gRows(a,b,all);const T=gTot(rows);const exSp=gTot(gRows(a,b,true)).sp-gTot(gRows(a,b)).sp;
  const M=v=>money(v,C);const bk=buckets(a,b);const g=bk.g==='hora'?null:bk;const ser=g?g.out.map(x=>gTot(gRows(x.a,x.b,all))):[];
  const ents=gAgg(rows);const f=gFun();
- const rdEnt=f?D.filter(d=>d.c>=a&&d.c<b&&d.fs.includes(f)&&isGoogleO(d.o)):[];const rdQ=rdEnt.filter(d=>d.qa!=null).length;
- const rdSales=f?D.filter(d=>d.c>=a&&d.c<b&&d.st==='won'&&d.cf===f):[];const rdW=rdSales.filter(d=>d.nc?d.nc==='g':isGoogleO(d.o)).length;const rdSp=gTot(gRows(a,b)).sp;
+ const rdEnt=f?D.filter(d=>d.c>=a&&d.c<b&&d.fs.includes(f)&&isGoogleO(d.o)):[];const rdQ=f?D.filter(d=>d.qa!=null&&d.qa>=a&&d.qa<b&&d.qf===f&&isGoogleO(d.o)).length:0;
+ const rdSales=f?D.filter(d=>d.ca>=a&&d.ca<b&&d.st==='won'&&d.cf===f):[];const rdW=rdSales.filter(d=>d.nc?d.nc==='g':isGoogleO(d.o)).length;const rdSp=gTot(gRows(a,b)).sp;
  const warn=[];if(GA.ok===false)warn.push('A última leitura da planilha falhou: '+esc(GA.error||'')+'. Exibindo os dados anteriores.');
  if(GA.info&&GA.info.atualizado_em&&Date.parse(GA.info.atualizado_em)<Date.now()-4*3600e3)warn.push('A planilha do Google Ads não é atualizada desde '+esc(GA.info.atualizado_em.replace('T',' ').slice(0,16))+'. Confira se o script está agendado para rodar a cada hora.');
  main.innerHTML=head(`${M(T.sp)} investidos no Google Ads em ${esc(plabel(a,b))}: ${nf1.format(T.cv)} conversões`,`Conta ${esc((GA.info&&GA.info.conta)||'')} · ${esc(C)} · ${esc((GA.info&&GA.info.fuso)||'')} · planilha atualizada em ${esc(((GA.info&&GA.info.atualizado_em)||'—').replace('T',' ').slice(0,16))}. Conversões como definidas na conta do Google Ads.`)+
@@ -926,7 +931,7 @@ VIEWS['google']=()=>{if(!GA||!GA.days){main.innerHTML=head('Google Ads ainda nã
  ${g?`<div class="box"><h2>Investimento e conversões</h2>${leg([['Investimento','color-mix(in srgb,var(--sky) 45%,transparent)'],['Conversões','var(--green)',1]])}<div class="fig" id="ga-ts"></div></div>`:''}
  <div class="box"><h2>Campanhas</h2><div class="scroll"><table class="stack"><thead><tr><th>Campanha</th><th>Tipo</th><th class="n">Investimento</th><th class="n">Impressões</th><th class="n">Cliques</th><th class="n">CTR</th><th class="n">CPC</th><th class="n">Conversões</th><th class="n">Custo por conversão</th><th>Situação</th></tr></thead><tbody>${ents.map(o=>{const c=GA.camps[o.id]||['?','',''];const cl=gClass(o.id);return `<tr><td>${esc(c[0])}${lnk(gUrl(o.id),'Abrir no Google Ads')}</td><td class="sm">${esc(G_TYPE[c[1]]||c[1])}</td><td class="n">${M(o.sp)}</td><td class="n">${N(o.im)}</td><td class="n">${N(o.cl)}</td><td class="n">${PC(ratio(o.cl,o.im))}</td><td class="n">${M(ratio(o.sp,o.cl))}</td><td class="n">${nf1.format(o.cv)}</td><td class="n">${M(ratio(o.sp,o.cv))}</td><td>${cl.inc?'<span class="tag t-won">considerada</span>':'<span class="tag t-lost">fora</span>'}<br><span class="sm mut">${esc(cl.why)}</span></td></tr>`}).join('')||'<tr><td colspan="10" class="mut">Sem veiculação no período.</td></tr>'}</tbody></table></div></div>
  <div class="box"><h2>Google × RD CRM${f?' · '+esc(FI[f].n):''}</h2><p class="mut sm">Conversões são registros do Google Ads. Negócios, qualificados e vendas vêm do RD, com origem Google (ou anotação de venda dizendo Google), no funil ligado à conta.</p>
- <div class="cards">${[['Conversões no Google',nf1.format(gTot(gRows(a,b)).cv)],['Negócios no RD (origem Google)',N(rdEnt.length)],['Qualificados no RD',N(rdQ)],['Vendas (origem Google)',N(rdW)],['Investimento em captação',M(rdSp)],['Custo por negócio no RD',M(ratio(rdSp,rdEnt.length))],['Custo por qualificado no RD',M(ratio(rdSp,rdQ))],['Custo de mídia por venda',M(ratio(rdSp,rdW))]].map(([l,v])=>`<div class="card"><span class="l">${l}</span><span class="v">${esc(v)}</span></div>`).join('')}</div></div>`;
+ <div class="cards">${[['Conversões no Google',nf1.format(gTot(gRows(a,b)).cv)],['Negócios no RD (origem Google)',N(rdEnt.length)],['Qualificados no CRM (origem Google)',N(rdQ)],['Vendas (origem Google)',N(rdW)],['Investimento em captação',M(rdSp)],['Custo por negócio no RD',M(ratio(rdSp,rdEnt.length))],['Custo por qualificado (origem Google)',M(ratio(rdSp,rdQ))],['Custo de mídia por venda',M(ratio(rdSp,rdW))]].map(([l,v])=>`<div class="card"><span class="l">${l}</span><span class="v">${esc(v)}</span></div>`).join('')}</div></div>`;
  if(g)xy('ga-ts',{labels:g.out.map(x=>x.l),series:[{n:'Investimento',c:'color-mix(in srgb,var(--sky) 45%,transparent)',t:'bar',v:ser.map(x=>x.sp),ft:v=>M(v)},{n:'Conversões',c:'var(--green)',ax:'r',v:ser.map(x=>x.cv),ft:v=>nf1.format(v)}],fl:v=>short(v),aria:'Investimento e conversões do Google Ads'})};
 
 /* ================= eventos das telas ================= */

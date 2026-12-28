@@ -196,23 +196,26 @@ function colunas(dias, series, id) {
 }
 const legenda = (series) => `<div class="leg">${series.map(([, l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join("")}</div>`;
 
+// Total oficial do BI (CRM + RD Conversas) no mesmo período; só existe dentro do BI principal.
+const res = () => OPT.host && S.de && S.ate ? OPT.host.resumo(S.de, S.ate) : null;
+
 let TIPS = {};
 function geral(rs, ant) {
   const dI = porDia(rs, "ini");
   TIPS = {di: [dI, INICIO]};
-  const rec = rs.filter(RECEP), atv = rs.filter((r) => r.ini === "time");
+  const rec = rs.filter(RECEP), atv = rs.filter((r) => r.ini === "time"), ret = rs.filter((r) => r.ini === "retorno");
   const q = (l) => l.filter((r) => r.q === "qualificado").length, g = (l) => l.filter((r) => r.st === "ganha").length;
   const c = (l, v, sub, f) => `<div class="card"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div><div>${f}</div></div>`;
-  const frase = rs.length ? `${N(rs.length)} conversas no Televendas: ${N(rec.length)} em que o cliente procurou a Digna (${N(q(rec))} qualificadas) e ${N(atv.length)} abertas pelo time (${N(q(atv))} qualificadas).` : "Nenhum contato com esses filtros.";
+  const frase = rs.length ? `${N(rs.length)} conversas no Televendas: ${N(rec.length)} em que o cliente procurou a Digna (${N(q(rec))} qualificadas), ${N(atv.length)} abertas pelo time (${N(q(atv))} qualificadas) e ${N(ret.length)} retornos dessas abordagens (${N(q(ret))} qualificadas).` : "Nenhum contato com esses filtros.";
   return `<div class="head"><h1>Funil completo do Televendas</h1><p class="mut">${esc(frase)} Cada número traz a fonte: <b>RD Conversas</b> diz como a conversa começou e o que o cliente escreveu, <b>RD Station CRM</b> diz onde a negociação está hoje, <b>Google Ads</b> diz quanto foi investido.</p></div>` +
     `<div class="cards">` +
     c("Conversas no Televendas", N(rs.length), "contatos por dia no setor", fonte("cv")) +
     c("Receptivo", drill(rec, rec.length, "Receptivo: todas as conversas"), "cliente ou bot começou a conversa", fonte("cv")) +
     c("Retorno do ativo", drill(rs.filter((r) => r.ini === "retorno"), rs.filter((r) => r.ini === "retorno").length, "Retorno do ativo"), "cliente respondeu nos dias seguintes à abordagem", fonte("cv")) +
     c("Ativo do time", drill(atv, atv.length, "Ativo: todas as conversas"), "atendente abriu a conversa", fonte("cv")) +
-    c("Qualificados", drill(rs.filter((r) => r.q === "qualificado"), q(rs), "Todos os qualificados"), `${N(q(rec))} receptivo · ${N(q(atv))} ativo`, fonte("cv")) +
+    c("Qualificados no RD Conversas", drill(rs.filter((r) => r.q === "qualificado"), q(rs), "Todos os qualificados"), `${N(q(rec))} receptivo · ${N(q(atv))} ativo · ${N(q(ret))} retorno${res() ? ` · com o CRM, sem repetir: ${N(res().qTot)}` : ""}`, fonte("cv")) +
     c("Com negociação", drill(rs.filter((r) => r.n), rs.filter((r) => r.n).length, "Conversas com negociação no CRM"), "telefone achado no CRM", fonte("crm")) +
-    c("Ganhas hoje", drill(rs.filter((r) => r.st === "ganha"), g(rs), "Conversas com negociação ganha"), `${N(g(rec))} receptivo · ${N(g(atv))} ativo`, fonte("crm")) + `</div>` +
+    c("Ganhas hoje", drill(rs.filter((r) => r.st === "ganha"), g(rs), "Conversas com negociação ganha"), `${N(g(rec))} receptivo · ${N(g(atv))} ativo · ${N(g(ret))} retorno`, fonte("crm")) + `</div>` +
     `<div class="grid g2">` + funilTipo("Receptivo: o cliente procurou a Digna", rec) + funilTipo("Ativo: o time abriu a conversa", atv) + `</div>` +
     blocoGA(rs, rec) + quemIniciou(rs, dI) + limites();
 }
@@ -229,9 +232,9 @@ function blocoGA(rs, rec) {
   if (!GA || !GA.ok || !GA.days) return `<section class="box"><div class="bh"><h2>Investimento em anúncios</h2>${fonte("ga")}</div><p class="mut sm">Os dados do Google Ads ainda não chegaram. Assim que a sincronização do BI principal rodar, o investimento aparece aqui.</p></section>`;
   const de = S.de || "0000", ate = S.ate || "9999";
   let custo = 0, cliques = 0, conv = 0; const porCamp = new Map();
-  for (const [dia, linhas] of Object.entries(GA.days)) { if (dia < de || dia > ate) continue; for (const [id, cents, , cl, cv] of linhas) { custo += cents / 100; cliques += cl; conv += cv; porCamp.set(id, (porCamp.get(id) || 0) + cents / 100); } }
+  for (const [dia, linhas] of Object.entries(GA.days)) { if (dia < de || dia > ate) continue; for (const [id, cents, , cl, cv] of linhas) { if (OPT.host && !OPT.host.gInc(id)) continue; custo += cents / 100; cliques += cl; conv += cv; porCamp.set(id, (porCamp.get(id) || 0) + cents / 100); } }
   const R$ = (v) => v == null || !isFinite(v) ? "—" : v.toLocaleString("pt-BR", {style: "currency", currency: (GA.info && GA.info.moeda) || "BRL"});
-  const anuncio = rec.filter((r) => /an[uú]ncio/i.test(r.o || "")), qrec = rec.filter((r) => r.q === "qualificado").length;
+  const anuncio = rec.filter((r) => /an[uú]ncio/i.test(r.o || ""));
   const c = (l, v, sub) => `<div class="card"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${sub}</div></div>`;
   const camps = [...porCamp].sort((a, b) => b[1] - a[1]).map(([id, v]) => `<div class="row"><span>${esc((GA.camps[id] || [id])[0])}</span><div class="track"><span style="width:${(v / Math.max(custo, 1) * 100).toFixed(1)}%;background:var(--green)"></span></div><span class="n">${R$(v)}</span></div>`).join("");
   return `<section class="box"><div class="bh"><h2>Investimento em anúncios no período</h2><span>${fonte("ga", "meta", "cv")}</span></div>` +
@@ -239,13 +242,12 @@ function blocoGA(rs, rec) {
       return c("Investido em anúncios", R$(custo + mc), `Google ${R$(custo)} · Meta ${R$(mc)}`) + c("Investido no Google Ads", R$(custo), `conta ${esc((GA.info && GA.info.conta) || "")}`) +
         c("Investido no Meta Ads", R$(mc), m.contas.map((a) => esc(a.info.name)).join(", ") || "sem dados") +
         c("Vendas de plano novo", v.length ? drill(v, v.length, "Vendas de plano novo (atribuídas ao digital)") : "0", "ganhas no CRM no período, funil Venda de plano") +
-        c("Custo por venda", R$(v.length ? (custo + mc) / v.length : null), "investimento Google + Meta ÷ vendas de plano novo") +
-        c("Custo total por qualificado receptivo", R$(qrec ? (custo + mc) / qrec : null), "Google + Meta"); })() + c("Cliques", N(cliques), `${N(Math.round(conv))} conversões no Google Ads`) +
-    c("Custo por conversa receptiva", R$(rec.length ? custo / rec.length : null), `${N(rec.length)} conversas em que o cliente procurou`) + c("Custo por qualificado receptivo", R$(qrec ? custo / qrec : null), `${N(qrec)} qualificados`) +
+        (res() ? c("Custo de mídia por venda", R$(res().cmv), "Google + Meta ÷ vendas atribuídas ao digital") + c("Custo por qualificado", R$(res().cpq), `Google + Meta ÷ ${N(res().qTot)} qualificados (CRM + RD Conversas)`) :
+          c("Custo de mídia por venda", R$(v.length ? (custo + mc) / v.length : null), "Google + Meta ÷ vendas de plano novo")) + c("Custo por conversa receptiva", R$(rec.length ? (custo + mc) / rec.length : null), `Google + Meta ÷ ${N(rec.length)} conversas em que o cliente procurou`); })() + c("Cliques", N(cliques), `${N(Math.round(conv))} conversões no Google Ads`) +
     c("Vieram de mensagem pronta de anúncio", N(anuncio.length), "identificados pelo texto da conversa") +
     (rs.some((r) => r.fo) ? (() => { const gg = rs.filter((r) => /google/i.test(r.fo || "")), gq = gg.filter((r) => r.q === "qualificado").length; return c("Leads com fonte Google no CRM", N(gg.length), `${N(gq)} qualificados · ${R$(gg.length ? custo / gg.length : null)} por lead`); })() : "") + `</div>` +
     (camps ? `<div class="rows">${camps}</div>` : `<p class="mut sm">Sem investimento no período.</p>`) +
-    `<p class="sm mut">Investimento das contas do plano Digna (funil Venda de plano). Venda de plano novo: toda negociação ganha no funil Venda de plano, pela data de fechamento no CRM. Todas são atribuídas ao digital, como os leads qualificados do Televendas. O detalhe por campanha e por dia está nas abas <a href="${OPT.solo ? "#" : "#google"}" ${OPT.solo ? `data-tab="gads"` : ""}>Google Ads</a> e <a href="${OPT.solo ? "#" : "#meta"}" ${OPT.solo ? `data-tab="meta"` : ""}>Meta Ads</a>.</p></section>`;
+    `<p class="sm mut">Investimento das contas do plano Digna (funil Venda de plano), ${OPT.host ? "só campanhas de captação, o mesmo valor da Visão geral" : "todas as campanhas"}. Venda de plano novo: toda negociação ganha no funil Venda de plano, pela data de fechamento no CRM. Todas são atribuídas ao digital, como os leads qualificados do Televendas. O detalhe por campanha e por dia está nas abas <a href="${OPT.solo ? "#" : "#google"}" ${OPT.solo ? `data-tab="gads"` : ""}>Google Ads</a> e <a href="${OPT.solo ? "#" : "#meta"}" ${OPT.solo ? `data-tab="meta"` : ""}>Meta Ads</a>.</p></section>`;
 }
 
 function gads(rs) {
@@ -288,7 +290,8 @@ function gads(rs) {
 const DIGITAL = {google: /google/i, meta: /facebook|instagram|meta/i, outros: /busca paga|paid|referência|referencia|site|org[aâ]nica/i};
 function vendasDigitais(rs, canal) {
   const re = canal ? DIGITAL[canal] : null, vistos = new Map();
-  if (VENDAS.length) { const de = S.de || "0000", ate = S.ate || "9999"; rs = VENDAS.filter((v) => v.iso >= de && v.iso <= ate); }
+  const lv = OPT.host ? OPT.host.vendas : VENDAS;
+  if (OPT.host || lv.length) { const de = S.de || "0000", ate = S.ate || "9999"; rs = lv.filter((v) => v.iso >= de && v.iso <= ate); }
   // Regra do Televendas: toda venda de plano novo (ganha no funil Venda de plano) é atribuída ao digital.
   for (const r of rs) if (r.st === "ganha" && /venda de plano/i.test(r.fu || "") && r.n && (!re || re.test(r.fo || ""))) vistos.set(r.n, r);
   return [...vistos.values()];
@@ -296,7 +299,7 @@ function vendasDigitais(rs, canal) {
 const R$ = (v) => v == null || !isFinite(v) ? "—" : v.toLocaleString("pt-BR", {style: "currency", currency: "BRL"});
 
 // Meta: só as contas do plano Digna (funil Venda de plano)
-function metaContas() { return MA && MA.accounts ? Object.values(MA.accounts).filter((a) => /plano digna/i.test((a.info && a.info.name) || "") && a.days && Object.keys(a.days).length) : []; }
+function metaContas() { return MA && MA.accounts ? Object.entries(MA.accounts).map(([k, a]) => Object.assign(a, {k})).filter((a) => /plano digna/i.test((a.info && a.info.name) || "") && a.days && Object.keys(a.days).length) : []; }
 function metaAgg() {
   const de = S.de || "0000", ate = S.ate || "9999", z = () => ({custo: 0, impr: 0, cliques: 0, link: 0, leads: 0, conversas: 0});
   const T = z(), porCamp = new Map(), porDiaM = new Map(), porAd = new Map(), contas = metaContas();
@@ -305,6 +308,7 @@ function metaAgg() {
     for (const [dia, linhas] of Object.entries(a.days)) {
       if (dia < de || dia > ate) continue;
       for (const [ad, cents, impr, , cl, lk, ac] of linhas) {
+        if (OPT.host && !OPT.host.mInc(a.k, ad)) continue; // só campanhas de captação, como no resto do BI
         const conj = (nm.a[ad] || [])[1], camp = (nm.s[conj] || [])[1], nome = nm.c[camp] || "(campanha sem nome)";
         const v = {custo: cents / 100, impr, cliques: cl, link: lk, leads: (ac && (ac.ld || ac.pl || ac.wl || ac.lg)) || 0, conversas: (ac && ac.mc) || 0};
         const act = a.info.id, gm = "https://adsmanager.facebook.com/adsmanager/manage/";
@@ -741,14 +745,10 @@ function qualificados(a, b) {
   const de = new Date(a).toISOString().slice(0, 10), ate = new Date(Math.max(a, b - 1)).toISOString().slice(0, 10);
   return DADOS.filter((r) => { const x = iso(r.d); return x >= de && x <= ate && r.q === "qualificado"; }).length;
 }
-function qualificadosLista(a, b) {
-  const de = new Date(a).toISOString().slice(0, 10), ate = new Date(Math.max(a, b - 1)).toISOString().slice(0, 10);
-  return DADOS.filter((r) => { const x = iso(r.d); return x >= de && x <= ate && r.q === "qualificado" && /venda de plano/i.test(r.fu || "venda de plano"); }).map((r) => r.n || "");
-}
-function leadsNovos(a, b) {
-  const de = new Date(a).toISOString().slice(0, 10), ate = new Date(Math.max(a, b - 1)).toISOString().slice(0, 10);
-  return DADOS.filter((r) => { const x = iso(r.d); return x >= de && x <= ate && r.ini !== "time" && r.e === "contato novo" && /venda de plano/i.test(r.fu || "venda de plano"); }).map((r) => r.n || "");
+// Listas cruas para o BI principal descontar repetidos: 'q' qualificados, 'l' contatos novos que procuraram o Televendas.
+function lista(k) {
+  return DADOS.filter((r) => /venda de plano/i.test(r.fu || "venda de plano") && (k === "q" ? r.q === "qualificado" : r.ini !== "time" && r.e === "contato novo")).map((r) => ({d: iso(r.d), n: r.n || ""}));
 }
 function preparar(opts) { if (!PROMESSA) OPT = Object.assign({base: "", data: "../data/"}, opts || {}); return carregar() || Promise.resolve(); }
-return {montar, preparar, qualificados, qualificadosLista, leadsNovos, pronto: () => PRONTO};
+return {montar, preparar, qualificados, lista, pronto: () => PRONTO};
 })();
