@@ -180,9 +180,10 @@ h1{font-weight:800}h2,h3{font-weight:700}
 .btn.pr,.chip.on{background:var(--royal);border-color:var(--royal);color:#fff}
 .meter{height:18px;border-radius:999px}.meter span{background:linear-gradient(90deg,var(--royal),var(--sky));border-radius:999px}
 #ov-meta{--blue:var(--lime);--blue2:var(--lime);--ink:#fff;--mut:#c9cdf2;--line:rgba(255,255,255,.16);--soft:rgba(255,255,255,.14);--grey:rgba(255,255,255,.4);background:linear-gradient(135deg,var(--navy9),var(--royal));color:#fff;border:0;position:relative;overflow:hidden}
-.resumo{display:grid;gap:14px;grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:14px}
-@media(max-width:1000px){.resumo{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.resumo{grid-template-columns:1fr}}
-.card.big{padding:22px;min-height:200px;gap:6px}.card.big:hover{transform:none}.card.big .l{font-size:15px}.card.big .v{font-size:clamp(34px,4vw,52px)}.card.big .meter{margin:4px 0}
+.resumo{display:grid;gap:14px;grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:14px}
+@media(max-width:1150px){.resumo{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:800px){.resumo{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.resumo{grid-template-columns:1fr}}
+.card.big{padding:18px;min-height:200px;gap:6px}.card.big:hover{transform:none}.card.big .l{font-size:15px}.card.big .v{font-size:clamp(30px,3vw,42px)}.card.big .meter{margin:4px 0}
 #ov-meta::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--lime)}
 #ov-meta .mut,#ov-meta th,#ov-meta .sm{color:#c9cdf2}
 #ov-meta a{color:var(--lime)}
@@ -555,11 +556,17 @@ function vppBox(a,b){const x=vppN(a,b),g=new Map();x.l.forEach(v=>{const o=g.get
  return `<div class="box flat" id="ov-vpp" style="margin-bottom:16px"><h2>Vendas do Parque da Paz</h2><p class="mut sm">Fonte: planilha de contratos do comercial, lida uma vez por dia. Atualizado em ${esc(VPP.gerado_em)}. São do marketing as vendas com origem Landing page ou Ligação, pela data de fechamento.</p>
  <p style="margin-top:10px"><span class="fig-n mg-n">${N(x.mn)}</span> <span class="mut">${x.mn===1?'venda':'vendas'} do marketing, ${RT(x.mv)} · de ${N(x.n)} no total, ${RT(x.v)}</span></p>
  ${tr?`<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Origem</th><th class="n">Vendas</th><th class="n">Valor</th></tr></thead><tbody>${tr}</tbody></table></div>`:''}</div>`}
+// ROAS com o valor que cada venda tem no CRM. No Plano Digna esse valor é a mensalidade; no Parque da Paz, o contrato da planilha.
+function roas(a,b){if(soPP()){if(!vppOk()||fromIso(VPP.vendas[0].d)>a+7*DAY)return null;const x=vppN(a,b),inv=K(a,b).inv;return inv&&x.mn?{v:x.mv/inv,rec:x.mv,inv,n:x.mn,pp:1}:null}
+ const v=VDP();if(!v||!visFun().some(f=>f.id===v))return null;const k=K(a,b),inv=metaSpendRD(a,b,new Set([v])).v,com=k.wmo.filter(d=>d.am>0);if(!inv||!com.length)return null;
+ const rec=com.reduce((t,d)=>t+d.am,0);return {v:rec/inv,rec,inv,n:com.length,sem:k.wmoT-com.length}}
+const X=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'x';
 // Resumo: só o que perguntam de primeira. Usa as mesmas contas da Visão geral.
 VIEWS['resumo']=()=>{if(soPP())vppCarregar();if(window.TV&&!TV.pronto())TV.preparar({base:'televendas/',data:'data/'}).then(()=>{if(S.tab==='resumo')renderView()});
  const [a,b]=range(),cr=crange(a,b),k=K(a,b),c=cr?K(cr[0],cr[1],cr[1]):null,mq=metaPer(a,b,'q'),pq=mq?k.qTot/mq:null;
  const vp=vppOk()&&fromIso(VPP.vendas[0].d)<=a+7*DAY,vd=vp?vppN(a,b).n:k.vend+k.man.n,va=!c?null:vp?(fromIso(VPP.vendas[0].d)<=cr[0]?vppN(cr[0],cr[1]).n:null):c.vend+c.man.n;
  const r=a<=som(NOW)+DAY&&b>=NOW-DAY&&a>=som(NOW)?ritmo():null;
+ const ro=roas(a,b),ra=cr?roas(cr[0],cr[1]):null;
  const card=(id,l,v,sub,cur,ant,fm,extra)=>`<div class="card big" id="r-${id}"><span class="l">${l}</span><span class="v ${v==null?'na':''}">${v==null?'Indisponível':v}</span>${extra||''}<span class="s">${sub}</span>${cr&&v!=null&&cur!=null&&ant!=null?dlt(cur,ant,0,fm||N):''}</div>`;
  const meta_=pq==null?'':`<div class="meter" aria-label="Atingimento da meta"><span style="width:${Math.min(100,pq*100)}%;background:${pq>=1?'var(--green)':'var(--blue)'}"></span></div><span class="vx"><b>${nf.format(Math.round(pq*100))}%</b> ${r?'do esperado até hoje ('+N(mq)+')':'da meta de '+N(mq)}</span>`;
  main.innerHTML=head(`Resumo de ${esc(plabel(a,b))}`,cr?'Comparação com '+esc(fD(cr[0]))+' a '+esc(fD(cr[1]-1))+'.':'')+
@@ -568,6 +575,7 @@ VIEWS['resumo']=()=>{if(soPP())vppCarregar();if(window.TV&&!TV.pronto())TV.prepa
   card('qual','Leads qualificados',N(k.qTot),r?'meta do mês: '+N(r.mt)+'. No ritmo atual, fecha em '+N(r.proj):'CRM + RD Conversas',k.qTot,c&&c.qTot,N,meta_)+
   card('vend','Vendas',N(vd),vp?'planilha de contratos':'planos novos fechados',vd,va)+
   card('inv','Investido em anúncios',k.inv==null?null:RT(k.inv),k.inv==null?esc(k.why||''):(GA?'Meta + Google':'Meta Ads'),k.inv,c&&c.inv,RT)+
+  card('roas','ROAS',ro?X(ro.v):null,!ro?'Sem investimento ou sem venda com valor no recorte':ro.pp?RT(ro.rec)+' em contratos do marketing ÷ '+RT(ro.inv)+' investidos':'Plano Digna: '+RT(ro.rec)+' em mensalidades no CRM ('+N(ro.n)+' vendas, ticket médio '+money(ro.rec/ro.n,'BRL')+') ÷ '+RT(ro.inv)+'. Em 12 meses de mensalidade: '+X(ro.v*12)+(ro.sem?'. '+N(ro.sem)+' vendas sem valor ficaram fora':''),ro&&ro.v,ra&&ra.v,X)+
   `</div><p class="sm"><a href="#visao-geral">Ver os detalhes na Visão geral</a></p>`};
 VIEWS['visao-geral']=()=>{if(soPP())vppCarregar();if(window.TV&&!TV.pronto())TV.preparar({base:'televendas/',data:'data/'}).then(()=>{if(S.tab==='visao-geral')renderView()});const [a,b]=range(),cr=crange(a,b);const k=K(a,b),c=cr?K(cr[0],cr[1],cr[1]):null;
  const mq=metaPer(a,b,'q');const qInt=k.qTot;const pq=mq?qInt/mq:null;
