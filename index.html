@@ -556,11 +556,12 @@ function vppBox(a,b){const x=vppN(a,b),g=new Map();x.l.forEach(v=>{const o=g.get
  return `<div class="box flat" id="ov-vpp" style="margin-bottom:16px"><h2>Vendas do Parque da Paz</h2><p class="mut sm">Fonte: planilha de contratos do comercial, lida uma vez por dia. Atualizado em ${esc(VPP.gerado_em)}. São do marketing as vendas com origem Landing page ou Ligação, pela data de fechamento.</p>
  <p style="margin-top:10px"><span class="fig-n mg-n">${N(x.mn)}</span> <span class="mut">${x.mn===1?'venda':'vendas'} do marketing, ${RT(x.mv)} · de ${N(x.n)} no total, ${RT(x.v)}</span></p>
  ${tr?`<div class="scroll" style="margin-top:10px"><table><thead><tr><th>Origem</th><th class="n">Vendas</th><th class="n">Valor</th></tr></thead><tbody>${tr}</tbody></table></div>`:''}</div>`}
-// ROAS com o valor que cada venda tem no CRM. No Plano Digna esse valor é a mensalidade; no Parque da Paz, o contrato da planilha.
+// ROAS. Plano Digna: vendas × LTV médio do canal Venda online (base de contratos da Digna, dez/2026: 26 meses em média). Parque da Paz: valor dos contratos da planilha.
+const LTV=1773.06;
 function roas(a,b){if(soPP()){if(!vppOk()||fromIso(VPP.vendas[0].d)>a+7*DAY)return null;const x=vppN(a,b),inv=K(a,b).inv;return inv&&x.mn?{v:x.mv/inv,rec:x.mv,inv,n:x.mn,pp:1}:null}
- const v=VDP();if(!v||!visFun().some(f=>f.id===v))return null;const k=K(a,b),inv=metaSpendRD(a,b,new Set([v])).v,com=k.wmo.filter(d=>d.am>0);if(!inv||!com.length)return null;
- const rec=com.reduce((t,d)=>t+d.am,0);return {v:rec/inv,rec,inv,n:com.length,sem:k.wmoT-com.length}}
-const X=v=>v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+'x';
+ const v=VDP();if(!v||!visFun().some(f=>f.id===v))return null;const k=K(a,b),inv=metaSpendRD(a,b,new Set([v])).v,n=k.wmoT,com=k.wmo.filter(d=>d.am>0);if(!inv||!n)return null;
+ const tk=com.length?com.reduce((t,d)=>t+d.am,0)/com.length:null;return {v:n*LTV/inv,inv,n,tk,pb:tk?inv/(n*tk):null}}
+const X=v=>nf1.format(v)+'x';
 // Resumo: só o que perguntam de primeira. Usa as mesmas contas da Visão geral.
 VIEWS['resumo']=()=>{if(soPP())vppCarregar();if(window.TV&&!TV.pronto())TV.preparar({base:'televendas/',data:'data/'}).then(()=>{if(S.tab==='resumo')renderView()});
  const [a,b]=range(),cr=crange(a,b),k=K(a,b),c=cr?K(cr[0],cr[1],cr[1]):null,mq=metaPer(a,b,'q'),pq=mq?k.qTot/mq:null;
@@ -575,7 +576,7 @@ VIEWS['resumo']=()=>{if(soPP())vppCarregar();if(window.TV&&!TV.pronto())TV.prepa
   card('qual','Leads qualificados',N(k.qTot),r?'meta do mês: '+N(r.mt)+'. No ritmo atual, fecha em '+N(r.proj):'CRM + RD Conversas',k.qTot,c&&c.qTot,N,meta_)+
   card('vend','Vendas',N(vd),vp?'planilha de contratos':'planos novos fechados',vd,va)+
   card('inv','Investido em anúncios',k.inv==null?null:RT(k.inv),k.inv==null?esc(k.why||''):(GA?'Meta + Google':'Meta Ads'),k.inv,c&&c.inv,RT)+
-  card('roas','ROAS',ro?X(ro.v):null,!ro?'Sem investimento ou sem venda com valor no recorte':ro.pp?RT(ro.rec)+' em contratos do marketing ÷ '+RT(ro.inv)+' investidos':'Plano Digna: '+RT(ro.rec)+' em mensalidades no CRM ('+N(ro.n)+' vendas, ticket médio '+money(ro.rec/ro.n,'BRL')+') ÷ '+RT(ro.inv)+'. Em 12 meses de mensalidade: '+X(ro.v*12)+(ro.sem?'. '+N(ro.sem)+' vendas sem valor ficaram fora':''),ro&&ro.v,ra&&ra.v,X)+
+  card('roas',ro&&ro.pp?'ROAS':'ROAS pelo LTV',ro?X(ro.v):null,!ro?'Sem investimento ou sem venda no recorte':ro.pp?RT(ro.rec)+' em contratos do marketing ÷ '+RT(ro.inv)+' investidos':'Plano Digna: '+N(ro.n)+' vendas × LTV médio de '+RT(LTV)+' ÷ investimento.'+(ro.pb?' Se paga em '+nf1.format(ro.pb)+' meses de mensalidade':''),ro&&ro.v,ra&&ra.v,X)+
   `</div><p class="sm"><a href="#visao-geral">Ver os detalhes na Visão geral</a></p>`};
 VIEWS['visao-geral']=()=>{if(soPP())vppCarregar();if(window.TV&&!TV.pronto())TV.preparar({base:'televendas/',data:'data/'}).then(()=>{if(S.tab==='visao-geral')renderView()});const [a,b]=range(),cr=crange(a,b);const k=K(a,b),c=cr?K(cr[0],cr[1],cr[1]):null;
  const mq=metaPer(a,b,'q');const qInt=k.qTot;const pq=mq?qInt/mq:null;
