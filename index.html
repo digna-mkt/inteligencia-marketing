@@ -315,10 +315,11 @@ const saveCfg=()=>{try{localStorage.setItem('bi-digna-cfg-v2',JSON.stringify(cfg
 function deriveQ(){for(const d of D){d.qa=null;d.qf=null;for(const e of d.h){const q=cfg.qual[e.f];if(q!=null&&q>=0&&e.s>=q){d.qa=e.t;d.qf=e.f;break}}
   if(d.qa==null&&d.st==='won'&&cfg.qual[d.cf]>=0){d.qa=d.ca;d.qf=d.cf}
   // Desqualificações manuais: negociações que entraram direto na etapa de negociação por automação não contam como qualificadas.
-  if(d.qa!=null&&d.cp!=null){const n=CI[d.cp]&&CI[d.cp].n;for(const x of DESQ)if(n===x.camp&&d.qa>=x.de&&d.qa<x.ate){d.qa=null;d.qf=null;d.desq=x.motivo;break}}
+  if(d.qa!=null&&d.cp!=null){const n=CI[d.cp]&&CI[d.cp].n;for(const x of DESQ)if(n===x.camp&&d.qa>=x.de&&d.qa<x.ate&&(!x.perda||(d.st==='lost'&&d.mo===x.perda))){d.qa=null;d.qf=null;d.desq=x.motivo;d.dup=!!x.perda;break}}
   d.qi=!d.hh&&d.qa!=null}TVX=null}
 let TVX=null,TVXD=null;
-const DESQ=[{camp:'[Digna - CRM] Digna Pet',de:Date.UTC(2026,10,1),ate:Date.UTC(2026,11,1),motivo:'Automação do Pet (inserida direto em Negociação)'}];
+const DESQ=[{camp:'[Digna - CRM] Digna Pet',de:Date.UTC(2026,10,1),ate:Date.UTC(2026,11,1),motivo:'Automação do Pet (inserida direto em Negociação)'},
+ {camp:'leads qualificados novembro 26',de:Date.UTC(2026,10,1),ate:Date.UTC(2026,11,1),perda:'Duplicidade de cadastro',motivo:'Lista de 26/11, perdido por duplicidade de cadastro'}];
 /* vendas registradas fora do RD (lançadas pela equipe) */
 const VM_ORIG={meta:'Meta Ads',outra:'Outra origem','':'Origem não informada'};
 const vmList=()=>(cfg.vendas||[]).filter(v=>v&&v.d&&v.n>0&&!(cfg.vendasDel||[]).includes(v.id));
@@ -409,7 +410,7 @@ const VDP=()=>{const f=FUN.find(x=>/venda de plano/i.test(x.name||x.n||''));retu
 // Cada lead conta uma vez no BI inteiro: se o negócio qualificou no CRM (em qualquer data) vale o CRM; senão vale a primeira conversa qualificada.
 function tvBase(){if(!window.TV||!TV.pronto())return null;if(TVX&&TVXD===D)return TVX;const by=new Map(D.map(d=>[d.id,d]));
  const um=(l,fora)=>{const v=new Set;return l.slice().sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:0).filter(x=>{if(!x.n)return true;if(v.has(x.n)||fora(by.get(x.n)))return false;v.add(x.n);return true}).map(x=>({t:fromIso(x.d),deal:x.n?by.get(x.n)||null:null}))};
- TVXD=D;return TVX={q:um(TV.lista('q'),d=>d&&d.qa!=null),l:um(TV.lista('l'),d=>!!d)}}
+ TVXD=D;return TVX={q:um(TV.lista('q'),d=>d&&(d.qa!=null||d.dup)),l:um(TV.lista('l'),d=>!!d)}}
 // Filtros do CRM (responsável, campanha, origem...) só alcançam conversas que têm negócio; as sem negócio saem da conta quando há filtro desses.
 const leadFilt=()=>['owner','origem','camp','etapa','status','motivo','praca'].some(k=>S.f[k].size);
 function tvConta(k,a,b){const B=tvBase(),v=VDP(),sc=metaScope();if(!B||!v||(sc&&!sc.has(v))||!visFun().some(f=>f.id===v))return 0;const lf=leadFilt();
@@ -636,7 +637,7 @@ VIEWS['funil']=()=>{const [a,b]=range();const vf=visFun();if(!vf.length){main.in
  main.innerHTML=head(worst?`${esc(F.n)}: ${esc(F.st[worst.i])} é a etapa que mais perde (${PC(worst.r)})`:esc(F.n),`${N(first)} negócios entraram no funil no período com histórico comprovado. ${N(won)} já foram ganhos${ps.reduce((x,p)=>x+p.tr,0)?' e '+N(ps.reduce((x,p)=>x+p.tr,0))+' transferidos para outro funil':''}.`)+
  funilGeral(a,b)+`<div class="chips" role="tablist">${vf.map(f=>`<button class="chip ${f.id===S.ff?'on':''}" data-ff="${f.id}">${esc(f.n)}</button>`).join('')}</div>`+
  (noh?`<p class="note">${N(noh)} negócios deste período foram criados antes de ${fDT(HIST)}, quando o registro de etapas começou. Eles ficam fora da passagem, porque a API do RD não informa por quais etapas passaram. A passagem se completa conforme o histórico é registrado a cada hora.</p>`:'')+
- `<div class="grid g2"><div class="box flat" id="fu-pass"><h2>Passagem pelas etapas</h2><p class="mut sm">Negócios que entraram no funil no período e chegaram a cada etapa, segundo o histórico. Um negócio pode pular etapas. A etapa Qualificação aqui é só o caminho no CRM; o total de leads qualificados é o do funil geral, acima.${touched.some(d=>d.desq)?' Inclui '+N(touched.filter(d=>d.desq).length)+' negócios movidos pela automação do Pet, que não contam como qualificados.':''}</p>
+ `<div class="grid g2"><div class="box flat" id="fu-pass"><h2>Passagem pelas etapas</h2><p class="mut sm">Negócios que entraram no funil no período e chegaram a cada etapa, segundo o histórico. Um negócio pode pular etapas. A etapa Qualificação aqui é só o caminho no CRM; o total de leads qualificados é o do funil geral, acima.${touched.some(d=>d.desq)?' Inclui '+N(touched.filter(d=>d.desq).length)+' negócios desconsiderados (automação do Pet e cadastros duplicados), que não contam como qualificados.':''}</p>
   ${leg([['Avançou','var(--blue)'],['Em andamento','var(--grey)'],['Perdido na etapa','var(--red)'],['Ganho','var(--green)']])}<div class="stg" style="margin-top:12px">${ps.map((p,i)=>{const t=Math.max(1,p.ch);const av=p.av-p.ga;
    const seg=(v,c,l)=>v?`<span style="width:${v/t*100}%;background:${c}" data-tip="${esc('<b>'+esc(F.st[i])+'</b>'+l+': '+N(v)+' ('+PC(v/t)+')')}">${v/t>.09?N(v):''}</span>`:'';
    return `<div class="st"><div class="nm">${esc(F.st[i])}<small>${N(p.ch)} chegaram</small></div><div class="sbar">${seg(av,'var(--blue)',p.tr?'Avançou ou foi transferido':'Avançou')}${seg(p.an,'var(--grey)','Em andamento')}${seg(p.pe,'var(--red)','Perdido')}${seg(p.ga,'var(--green)','Ganho')}</div>
