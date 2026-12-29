@@ -181,8 +181,9 @@ h1{font-weight:800}h2,h3{font-weight:700}
 .meter{height:18px;border-radius:999px}.meter span{background:linear-gradient(90deg,var(--royal),var(--sky));border-radius:999px}
 #ov-meta{--blue:var(--lime);--blue2:var(--lime);--ink:#fff;--mut:#c9cdf2;--line:rgba(255,255,255,.16);--soft:rgba(255,255,255,.14);--grey:rgba(255,255,255,.4);background:linear-gradient(135deg,var(--navy9),var(--royal));color:#fff;border:0;position:relative;overflow:hidden}
 .resumo{display:grid;gap:14px;grid-template-columns:repeat(5,minmax(0,1fr));margin-bottom:14px}
+.resumo.r6{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:1150px){.resumo{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:800px){.resumo{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.resumo{grid-template-columns:1fr}}
+@media(max-width:800px){.resumo,.resumo.r6{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.resumo,.resumo.r6{grid-template-columns:1fr}}
 .card.big{padding:18px;min-height:200px;gap:6px}.card.big:hover{transform:none}.card.big .l{font-size:15px}.card.big .v{font-size:clamp(30px,3vw,42px)}.card.big .meter{margin:4px 0}
 #ov-meta::after{content:"";position:absolute;left:0;right:0;bottom:0;height:6px;background:var(--lime)}
 #ov-meta .mut,#ov-meta th,#ov-meta .sm{color:#c9cdf2}
@@ -572,15 +573,17 @@ VIEWS['resumo']=()=>{if(window.TV&&!TV.pronto())TV.preparar({base:'televendas/',
  const [a,b]=range(),cr=crange(a,b),k=K(a,b),c=cr?K(cr[0],cr[1],cr[1]):null,mq=metaPer(a,b,'q'),pq=mq?k.qTot/mq:null;
  const vp=vppOk()&&vppTem(a),vd=vp?vppN(a,b).mn:k.vend+k.man.n,va=!c?null:vp?(fromIso(VPP.vendas[0].d)<=cr[0]?vppN(cr[0],cr[1]).mn:null):c.vend+c.man.n;
  const r=a<=som(NOW)+DAY&&b>=NOW-DAY&&a>=som(NOW)?ritmo():null;
+ const fOk=t=>vppLivre()&&vppTem(t)&&visFun().some(f=>isPPV(f.id)),fp=fOk(a)?vppN(a,b):null,fa=fp&&cr&&fromIso(VPP.vendas[0].d)<=cr[0]?vppN(cr[0],cr[1]):null;
  const ro=roas(a,b),ra=cr?roas(cr[0],cr[1]):null;
  const tipR=!ro?'':ro.pp?'<b>ROAS</b>Quanto voltou para cada R$ 1 investido em anúncios. Usa o valor cheio dos contratos com origem landing page ou ligação, da planilha do comercial, mesmo quando parcelados.':'<b>ROAS pelo LTV</b>LTV estimado com base em todos os contratos do Televendas: pela mediana, cada cliente paga '+money(LTV,'BRL')+' em '+LTV_MESES+' meses de plano.';
  const card=(id,l,v,sub,cur,ant,fm,extra)=>`<div class="card big" id="r-${id}"${id==='roas'&&ro?` tabindex="0" style="cursor:help" data-tip="${esc(tipR)}"`:''}><span class="l">${l}${id==='roas'&&ro?' <span aria-hidden="true">ⓘ</span>':''}</span><span class="v ${v==null?'na':''}">${v==null?'Indisponível':v}</span>${extra||''}<span class="s">${sub}</span>${cr&&v!=null&&cur!=null&&ant!=null?dlt(cur,ant,0,fm||N):''}</div>`;
  const meta_=pq==null?'':`<div class="meter" aria-label="Atingimento da meta"><span style="width:${Math.min(100,pq*100)}%;background:${pq>=1?'var(--green)':'var(--blue)'}"></span></div><span class="vx"><b>${nf.format(Math.round(pq*100))}%</b> ${r?'do esperado até hoje ('+N(mq)+')':'da meta de '+N(mq)}</span>`;
  main.innerHTML=head(`Resumo de ${esc(plabel(a,b))}`,cr?'Comparação com '+esc(fD(cr[0]))+' a '+esc(fD(cr[1]-1))+'.':'')+
-  `<div class="resumo">`+
+  `<div class="resumo${fp?' r6':''}">`+
   card('leads','Leads que chegaram',N(k.lTot),'CRM + RD Conversas',k.lTot,c&&c.lTot)+
   card('qual','Leads qualificados',N(k.qTot),r?'meta do mês: '+N(r.mt)+'. No ritmo atual, fecha em '+N(r.proj):'CRM + RD Conversas',k.qTot,c&&c.qTot,N,meta_)+
   card('vend','Vendas',N(vd),vp?'landing page e ligação, da planilha de contratos':'planos novos fechados',vd,va)+
+  (fp?card('fat','Faturamento do Parque da Paz',RT(fp.mv),N(fp.mn)+' contratos de landing page e ligação. Com todas as origens: '+RT(fp.v)+' em '+N(fp.n),fp.mv,fa&&fa.mv,RT):'')+
   card('inv','Investido em anúncios',k.inv==null?null:RT(k.inv),k.inv==null?esc(k.why||''):(GA?'Meta + Google':'Meta Ads'),k.inv,c&&c.inv,RT)+
   card('roas',ro&&ro.pp?'ROAS':'ROAS pelo LTV',ro?X(ro.v):null,!ro?'Sem investimento ou sem venda no recorte':ro.pp?RT(ro.rec)+' em contratos do marketing ÷ '+RT(ro.inv)+' investidos':'Plano Digna: '+N(ro.n)+' vendas × LTV mediano de '+RT(LTV)+' ÷ investimento.'+(ro.pb?' Se paga em '+nf1.format(ro.pb)+' meses de mensalidade':''),ro&&ro.v,ra&&ra.v,X)+
   `</div><p class="sm"><a href="#visao-geral">Ver os detalhes na Visão geral</a></p>`};
